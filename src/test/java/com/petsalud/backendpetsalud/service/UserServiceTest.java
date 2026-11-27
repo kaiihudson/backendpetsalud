@@ -46,6 +46,20 @@ public class UserServiceTest {
         assertNull(user.getRecompensas());
         assertNull(user.getNotificaciones());
     }
+    @Test
+    public void createUser_withoutMinimalInfo(){
+        Usuario user = Usuario.builder()
+                .email("a")
+                .password("b")
+                .build();
+        try {
+            usuarioService.registrarUsuario(user);
+            fail();
+        } catch (Exception e) {
+            assertEquals("Uno o mas argumentos incorrectos", e.getMessage());
+        }
+
+    }
     // try to create a user that already exists
     @Test
     public void createUser_withAnAlreadyExistentUser(){

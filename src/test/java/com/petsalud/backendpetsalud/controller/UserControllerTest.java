@@ -8,6 +8,7 @@ import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.security.JwtUtils;
 import com.petsalud.backendpetsalud.security.SecurityConfig;
 import com.petsalud.backendpetsalud.service.UsuarioService;
+import com.petsalud.backendpetsalud.service.VeterinarioService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -19,7 +20,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -39,6 +40,9 @@ public class UserControllerTest {
 
     @MockBean
     private UsuarioService usuarioService;
+
+    @MockBean
+    private VeterinarioService veterinarioService;
 
     @MockBean
     private JwtUtils jwtUtils;
@@ -126,7 +130,7 @@ public class UserControllerTest {
 
     }
     @Test
-    public void createUser_withInvalidVeterinarioRole_atNormalMethod_returnsNewUser() throws Exception {
+    public void createUser_withInvalidVeterinarioRole_atNormalMethod_returns400Error() throws Exception {
         UsuarioRequest usuarioRequest = new UsuarioRequest(
                 "someEmail",
                 "somePassword",
@@ -159,7 +163,7 @@ public class UserControllerTest {
                 "someAddress"
         );
         when(usuarioService.registrarUsuario(any())).thenReturn(new Usuario());
-        mockMvc.perform(post("/api/usuarios/admin")
+        mockMvc.perform(post("/api/usuarios/registro/admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(usuarioRequest)))
                 .andExpect(status().isCreated())
@@ -179,7 +183,7 @@ public class UserControllerTest {
                 "someAddress"
         );
         when(usuarioService.registrarUsuario(any())).thenReturn(new Usuario());
-        mockMvc.perform(post("/api/usuarios/admin")
+        mockMvc.perform(post("/api/usuarios/registro/admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(usuarioRequest)))
                 .andExpect(status().isForbidden());
@@ -187,7 +191,7 @@ public class UserControllerTest {
     }
     @Test
     @WithMockUser(roles = "ADMIN")
-    public void createUser_withInvalidPassword_atAdminMethod_returnsNewUser() throws Exception {
+    public void createUser_withInvalidPassword_atAdminMethod_returns400() throws Exception {
         UsuarioRequest usuarioRequest = new UsuarioRequest(
                 "someEmail",
                 "",
@@ -199,7 +203,7 @@ public class UserControllerTest {
         );
         when(usuarioService.registrarUsuario(any())).thenReturn(new Usuario());
 
-        mockMvc.perform(post("/api/usuarios/admin")
+        mockMvc.perform(post("/api/usuarios/registro/admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(usuarioRequest)))
                 .andExpect(status().is4xxClientError());
@@ -220,7 +224,7 @@ public class UserControllerTest {
         );
         when(usuarioService.registrarUsuario(any())).thenReturn(new Usuario());
 
-        mockMvc.perform(post("/api/usuarios/admin")
+        mockMvc.perform(post("/api/usuarios/registro/admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(usuarioRequest)))
                 .andExpect(status().is4xxClientError());
@@ -293,7 +297,8 @@ public class UserControllerTest {
                 "123456789",
                 "someAddress"
         );
-        Usuario usuario = new Usuario().builder()
+        new Usuario();
+        Usuario usuario = Usuario.builder()
                 .id(1L)
                 .email(usuarioRequest.email())
                 .password(usuarioRequest.password())
@@ -336,7 +341,8 @@ public class UserControllerTest {
                 "123456789",
                 "someAddress"
         );
-        Usuario usuario = new Usuario().builder()
+        new Usuario();
+        Usuario usuario = Usuario.builder()
                 .id(1L)
                 .email(usuarioRequest.email())
                 .password(usuarioRequest.password())
@@ -389,7 +395,7 @@ public class UserControllerTest {
                 "someAddress",
                 new ArrayList<>()
         );
-        when(usuarioService.listarUsuarios()).thenReturn(Arrays.asList(usuarioDTO));
+        when(usuarioService.listarUsuarios()).thenReturn(List.of(usuarioDTO));
 
         mockMvc.perform(get("/api/usuarios")
                 .with(csrf())
@@ -400,7 +406,7 @@ public class UserControllerTest {
 
     @Test
     public void getUsers_withInvalidRole_returns403() throws Exception {
-        when(usuarioService.listarUsuarios()).thenReturn(Arrays.asList());
+        when(usuarioService.listarUsuarios()).thenReturn(List.of());
         mockMvc.perform(get("/api/usuarios")
                 .with(csrf())
         ).andExpect(status().isForbidden());

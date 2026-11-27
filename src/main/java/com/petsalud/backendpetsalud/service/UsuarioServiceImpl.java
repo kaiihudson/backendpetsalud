@@ -43,6 +43,13 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Override
     public Usuario registrarUsuario(Usuario usuario) {
+        // Verificar si faltan datos
+        if ( usuario.getEmail() == null
+                || usuario.getNombre() == null
+                || usuario.getRol() == null
+        ) {
+            throw new IllegalArgumentException("Uno o mas argumentos incorrectos");
+        }
         // Verificar si el email ya está registrado
         Optional<Usuario> usuarioExistente = usuarioRepository.findByEmail(usuario.getEmail());
         if (usuarioExistente.isPresent()) {

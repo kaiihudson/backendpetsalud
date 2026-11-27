@@ -1,13 +1,13 @@
 package com.petsalud.backendpetsalud.service;
 
 import com.petsalud.backendpetsalud.dto.VeterinarioDto;
-import org.springframework.stereotype.Service;
+import com.petsalud.backendpetsalud.entity.Usuario;
 
-import java.time.LocalDateTime;
+import java.time.LocalTime;
 
-@Service
 public interface VeterinarioService {
+    VeterinarioDto agregarVet(Usuario user, LocalTime horaInicio, LocalTime horaFim);
     VeterinarioDto getVeterinarioById(Long id);
-    VeterinarioDto setTurno(Long id, LocalDateTime inicio, LocalDateTime fim, String username);
+    VeterinarioDto setTurno(Long id, LocalTime inicio, LocalTime fim, String username);
     boolean validateVeterinario(String username, Long id);
 }

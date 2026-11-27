@@ -1,20 +1,20 @@
 package com.petsalud.backendpetsalud.service;
 
 import com.petsalud.backendpetsalud.dto.VentaDTO;
-import com.petsalud.backendpetsalud.entity.Producto;
-import com.petsalud.backendpetsalud.entity.Rol;
-import com.petsalud.backendpetsalud.entity.Usuario;
-import com.petsalud.backendpetsalud.entity.Venta;
+import com.petsalud.backendpetsalud.entity.*;
 import com.petsalud.backendpetsalud.repository.ProductoRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.repository.VentaRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 import static java.time.LocalDateTime.now;
@@ -31,9 +31,22 @@ public class SaleServiceTest {
     private UsuarioRepository usuarioRepository;
     @Mock
     private VentaRepository ventaRepository;
-    @InjectMocks
+
     private VentaServiceImpl ventaService;
 
+    private static final ZoneId ZONE = ZoneId.of("America/Santiago");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 6, 6, 13, 0);
+    private static final Clock FIXED_CLOCK = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
+
+    @BeforeEach
+    void setUp(){
+        ventaService = new VentaServiceImpl(
+                ventaRepository,
+                usuarioRepository,
+                productoRepository,
+                FIXED_CLOCK
+        );
+    }
 
     // validate that the user in the sale has
     // minimal info: email, password, name, last name, address
@@ -60,7 +73,7 @@ public class SaleServiceTest {
                 .precio(BigDecimal.valueOf(10L))
                 .descripcion("some description")
                 .stock(1).
-                categoria("someCategory").
+                categoria(ProductCategory.ACCESORIO).
                 build();
         when(productoRepository.findAllById(any())).thenReturn(Collections.singletonList(producto));
         when(usuarioRepository.findById(any())).thenReturn(Optional.of(user));
@@ -89,7 +102,7 @@ public class SaleServiceTest {
                 .precio(BigDecimal.valueOf(10L))
                 .descripcion("some description")
                 .stock(1).
-                categoria("someCategory").
+                categoria(ProductCategory.ACCESORIO).
                 build();
         when(usuarioRepository.findById(any())).thenReturn(Optional.empty());
         //act
@@ -116,7 +129,7 @@ public class SaleServiceTest {
         Producto producto1 = Producto.builder()
                 .id(1L)
                 .nombre("someProduct")
-                .categoria("someCategoria")
+                .categoria(ProductCategory.ACCESORIO)
                 .precio(BigDecimal.valueOf(200L))
                 .stock(1).build();
         when(usuarioRepository.findById(any())).thenReturn(Optional.of(usuario));
@@ -144,7 +157,7 @@ public class SaleServiceTest {
         Producto producto1 = Producto.builder()
                 .id(1L)
                 .nombre("someProduct")
-                .categoria("someCategoria")
+                .categoria(ProductCategory.ACCESORIO)
                 .precio(BigDecimal.valueOf(100L))
                 .stock(0).build();
         when(productoRepository.findAllById(any())).thenReturn(Collections.singletonList(producto1));
@@ -173,14 +186,14 @@ public class SaleServiceTest {
         Producto producto1 = Producto.builder()
                 .id(1L)
                 .nombre("someProduct")
-                .categoria("someCategoria")
+                .categoria(ProductCategory.ACCESORIO)
                 .precio(BigDecimal.valueOf(100L))
                 .stock(1).build();
         new Producto();
         Producto producto2 = Producto.builder()
                 .id(2L)
                 .nombre("someProduct")
-                .categoria("someCategoria")
+                .categoria(ProductCategory.ACCESORIO)
                 .precio(BigDecimal.valueOf(200L))
                 .stock(1).build();
         when(productoRepository.findAllById(any())).thenReturn(Arrays.asList(producto1, producto2));
@@ -204,7 +217,7 @@ public class SaleServiceTest {
         Producto producto1 = Producto.builder()
                 .id(1L)
                 .nombre("someProduct")
-                .categoria("someCategoria")
+                .categoria(ProductCategory.ACCESORIO)
                 .precio(BigDecimal.valueOf(200L))
                 .stock(1).build();
         new Venta();
@@ -247,7 +260,7 @@ public class SaleServiceTest {
         Producto producto1 = Producto.builder()
                 .id(1L)
                 .nombre("someProduct")
-                .categoria("someCategoria")
+                .categoria(ProductCategory.ACCESORIO)
                 .precio(BigDecimal.valueOf(200L))
                 .stock(1).build();
         new Venta();
@@ -280,7 +293,7 @@ public class SaleServiceTest {
         Producto producto1 = Producto.builder()
                 .id(1L)
                 .nombre("someProduct")
-                .categoria("someCategoria")
+                .categoria(ProductCategory.ACCESORIO)
                 .precio(BigDecimal.valueOf(200L))
                 .stock(1).build();
         new Venta();

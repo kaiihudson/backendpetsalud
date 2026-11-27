@@ -2,20 +2,23 @@ package com.petsalud.backendpetsalud.service;
 
 import com.petsalud.backendpetsalud.dto.VeterinarioDto;
 import com.petsalud.backendpetsalud.entity.Rol;
+import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.entity.Veterinario;
 import com.petsalud.backendpetsalud.repository.VeterinarioRepository;
 import jakarta.persistence.EntityNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Objects;
 
 @Service
 public class VeterinarioServiceImpl implements VeterinarioService{
 
-    @Autowired
-    private VeterinarioRepository veterinarioRepository;
+    private final VeterinarioRepository veterinarioRepository;
+
+    public VeterinarioServiceImpl(VeterinarioRepository veterinarioRepository) {
+        this.veterinarioRepository = veterinarioRepository;
+    }
 
     private VeterinarioDto translateDto(Veterinario veterinario) {
         return new VeterinarioDto(
@@ -26,6 +29,28 @@ public class VeterinarioServiceImpl implements VeterinarioService{
                 veterinario.getInicioTurno().toString(),
                 veterinario.getFinTurno().toString()
         );
+    }
+
+    @Override
+    public VeterinarioDto agregarVet(Usuario user, LocalTime horaInicio, LocalTime horaFim) {
+        new Veterinario();
+        Veterinario veterinario = Veterinario.builder()
+                .inicioTurno(horaInicio)
+                .finTurno(horaFim)
+                .id(user.getId())
+                .email(user.getEmail())
+                .password(user.getPassword())
+                .nombre(user.getNombre())
+                .apellido(user.getApellido())
+                .telefono(user.getTelefono())
+                .direccion(user.getDireccion())
+                .rol(user.getRol())
+                .mascotas(user.getMascotas())
+                .ventas(user.getVentas())
+                .recompensas(user.getRecompensas())
+                .notificaciones(user.getNotificaciones())
+                .build();
+        return translateDto(veterinarioRepository.save(veterinario));
     }
 
     @Override
@@ -41,7 +66,7 @@ public class VeterinarioServiceImpl implements VeterinarioService{
     }
 
     @Override
-    public VeterinarioDto setTurno(Long id, LocalDateTime inicio, LocalDateTime fim, String username) {
+    public VeterinarioDto setTurno(Long id, LocalTime inicio, LocalTime fim, String username) {
         if(!validateVeterinario(username, id)){
             throw new IllegalArgumentException("Veterinario no valido");
         }

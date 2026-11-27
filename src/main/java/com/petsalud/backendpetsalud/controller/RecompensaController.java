@@ -2,7 +2,6 @@ package com.petsalud.backendpetsalud.controller;
 
 import com.petsalud.backendpetsalud.entity.Recompensa;
 import com.petsalud.backendpetsalud.service.RecompensaService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -12,8 +11,11 @@ import java.util.List;
 @RequestMapping("/api/recompensas")
 public class RecompensaController {
 
-    @Autowired
-    private RecompensaService recompensaService;
+    private final RecompensaService recompensaService;
+
+    public RecompensaController(RecompensaService recompensaService) {
+        this.recompensaService = recompensaService;
+    }
 
     @PreAuthorize("hasAnyRole('ADMIN','VETERINARIO')")
     @PostMapping("/usuario/{usuarioId}")

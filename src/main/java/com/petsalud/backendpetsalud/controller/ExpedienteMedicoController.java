@@ -2,7 +2,6 @@ package com.petsalud.backendpetsalud.controller;
 
 import com.petsalud.backendpetsalud.entity.ExpedienteMedico;
 import com.petsalud.backendpetsalud.service.ExpedienteMedicoService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -12,8 +11,11 @@ import java.util.List;
 @RequestMapping("/api/expedientes")
 public class ExpedienteMedicoController {
 
-    @Autowired
-    private ExpedienteMedicoService expedienteMedicoService;
+    private final ExpedienteMedicoService expedienteMedicoService;
+
+    public ExpedienteMedicoController(ExpedienteMedicoService expedienteMedicoService) {
+        this.expedienteMedicoService = expedienteMedicoService;
+    }
 
     @PreAuthorize("hasAnyRole('ADMIN','VETERINARIO')")
     @PostMapping

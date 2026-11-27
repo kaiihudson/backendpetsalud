@@ -2,7 +2,6 @@ package com.petsalud.backendpetsalud.controller;
 
 import com.petsalud.backendpetsalud.dto.VentaDTO;
 import com.petsalud.backendpetsalud.service.VentaService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -11,8 +10,11 @@ import java.util.List;
 @RequestMapping("/api/ventas")
 public class VentaController {
 
-    @Autowired
-    private VentaService ventaService;
+    private final VentaService ventaService;
+
+    public VentaController(VentaService ventaService) {
+        this.ventaService = ventaService;
+    }
 
     @PostMapping
     public ResponseEntity<VentaDTO> realizarVenta(

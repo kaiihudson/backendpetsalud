@@ -5,6 +5,7 @@ import com.petsalud.backendpetsalud.dto.UsuarioRequest;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.service.UsuarioService;
+import com.petsalud.backendpetsalud.service.VeterinarioService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,14 +15,19 @@ import org.springframework.web.bind.annotation.*;
 import java.util.ArrayList;
 import java.util.List;
 
+import static java.time.LocalTime.MIDNIGHT;
+import static java.time.LocalTime.NOON;
+
 @RestController
 @RequestMapping("/api/usuarios")
-public class UsuarioController {
+public class  UsuarioController {
 
     private final UsuarioService usuarioService;
+    private final VeterinarioService veterinarioService;
 
-    public UsuarioController(UsuarioService usuarioService) {
+    public UsuarioController(UsuarioService usuarioService, VeterinarioService veterinarioService) {
         this.usuarioService = usuarioService;
+        this.veterinarioService = veterinarioService;
     }
 
     public Usuario translateRequest(UsuarioRequest usuario) {
@@ -60,13 +66,17 @@ public class UsuarioController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping("/admin")
+    @PostMapping("/registro/admin")
     public ResponseEntity<String> registrarUsuarioAsAdmin(@RequestBody UsuarioRequest usuario) {
         try {
             if (usuario.password().isEmpty() || usuario.email().isEmpty()) {
             throw new IllegalArgumentException("Email/Contraseña no válido");
         }
-            usuarioService.registrarUsuario(translateRequest(usuario));
+            if (usuario.rol().equalsIgnoreCase("veterinario")) {
+                veterinarioService.agregarVet(translateRequest(usuario), NOON, MIDNIGHT);
+            } else {
+                usuarioService.registrarUsuario(translateRequest(usuario));
+            }
             return ResponseEntity.status(HttpStatus.CREATED).body("CREATED");
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
