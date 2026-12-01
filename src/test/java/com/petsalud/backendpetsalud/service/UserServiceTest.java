@@ -41,10 +41,11 @@ public class UserServiceTest {
                 .build();
         when(usuarioRepository.save(any(Usuario.class))).thenReturn(user);
 
-        usuarioService.registrarUsuario(user);
+        Usuario saved = usuarioService.registrarUsuario(user);
 
-        assertNull(user.getRecompensas());
-        assertNull(user.getNotificaciones());
+        assertNotNull(saved);
+        verify(usuarioRepository, times(1)).save(user);
+        verify(usuarioRepository, times(1)).findByEmail("testEmail");
     }
     @Test
     public void createUser_withoutMinimalInfo(){
@@ -292,6 +293,7 @@ public class UserServiceTest {
     public void checkIfUserHasPet_userDoesNotExist(){
         String username = "someUsuario";
         Long mascotaId = 1L;
+        when(usuarioRepository.findByEmail(username)).thenReturn(Optional.empty());
         try {
             usuarioService.checkForPet(username, mascotaId);
             fail();
@@ -299,5 +301,72 @@ public class UserServiceTest {
             assertEquals("Usuario no encontrado", e.getMessage());
         }
 
+    }
+    @Test
+    public void checkIfUserHasPet_userHasNoPets(){
+        String username = "someUsuario";
+        Long mascotaId = 1L;
+        new Usuario();
+        Usuario user = Usuario.builder()
+                .id(1L)
+                .email(username)
+                .mascotas(new ArrayList<>())
+                .build();
+        when(usuarioRepository.findByEmail(username)).thenReturn(Optional.of(user));
+        boolean check = usuarioService.checkForPet(username, mascotaId);
+        assertFalse(check);
+    }
+    @Test
+    public void modifyUser_doesNotUpdateEmailNorPassword(){
+        Usuario user = Usuario.builder()
+                .id(1L)
+                .email("oldEmail")
+                .password("oldHash")
+                .nombre("name")
+                .apellido("apellido")
+                .direccion("direccion")
+                .mascotas(new ArrayList<>())
+                .rol(Rol.CLIENTE)
+                .build();
+        Usuario update = Usuario.builder()
+                .email("newEmail")
+                .password("newHash")
+                .nombre("newName")
+                .apellido("newApellido")
+                .telefono("999")
+                .direccion("newDireccion")
+                .rol(Rol.ADMIN)
+                .build();
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        usuarioService.actualizarUsuario(1L, update);
+
+        assertEquals("oldEmail", user.getEmail());
+        assertEquals("oldHash", user.getPassword());
+        assertEquals("newName", user.getNombre());
+        assertEquals(Rol.CLIENTE, user.getRol());
+    }
+    @Test
+    public void listUsers_emptyList(){
+        when(usuarioRepository.findAll()).thenReturn(List.of());
+        List<UsuarioDTO> usuarios = usuarioService.listarUsuarios();
+        assertTrue(usuarios.isEmpty());
+    }
+    @Test
+    public void createUser_nullNombre_throws() {
+        Usuario user = Usuario.builder()
+                .email("a")
+                .password("b")
+                .nombre(null)
+                .rol(Rol.CLIENTE)
+                .build();
+        try {
+            usuarioService.registrarUsuario(user);
+            fail();
+        } catch (IllegalArgumentException e) {
+            assertEquals("Uno o mas argumentos incorrectos", e.getMessage());
+        }
+        verify(usuarioRepository, never()).save(any());
     }
 }

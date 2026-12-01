@@ -12,6 +12,7 @@ import com.petsalud.backendpetsalud.repository.ProductoRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.repository.VentaRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -80,6 +81,7 @@ public class VentaServiceImpl implements VentaService {
     }
 
     @Override
+    @Transactional
     public VentaDTO realizarVenta(Long usuarioId, List<Long> productosIds) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));

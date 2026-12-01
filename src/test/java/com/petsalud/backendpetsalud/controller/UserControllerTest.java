@@ -152,6 +152,80 @@ public class UserControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    public void createUser_atAdminMethod_withVeterinarioRole_callsAgregarVet() throws Exception {
+        UsuarioRequest usuarioRequest = new UsuarioRequest(
+                "vetEmail",
+                "somePassword",
+                "VETERINARIO",
+                "someName",
+                "someLastName",
+                "123456789",
+                "someAddress"
+        );
+        mockMvc.perform(post("/api/usuarios/registro/admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(usuarioRequest)))
+                .andExpect(status().isCreated())
+                .andExpect(content().string("CREATED"));
+        verify(veterinarioService, times(1)).agregarVet(any(), any(), any());
+        verify(usuarioService, never()).registrarUsuario(any());
+    }
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    public void createUser_atAdminMethod_withInvalidRole_returns400() throws Exception {
+        UsuarioRequest usuarioRequest = new UsuarioRequest(
+                "someEmail",
+                "somePassword",
+                "SUPERADMIN",
+                "someName",
+                "someLastName",
+                "123456789",
+                "someAddress"
+        );
+        mockMvc.perform(post("/api/usuarios/registro/admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(usuarioRequest)))
+                .andExpect(status().isBadRequest());
+        verify(usuarioService, never()).registrarUsuario(any());
+        verify(veterinarioService, never()).agregarVet(any(), any(), any());
+    }
+    @Test
+    public void createUser_atNormalMethod_withInvalidRole_returns400() throws Exception {
+        UsuarioRequest usuarioRequest = new UsuarioRequest(
+                "someEmail",
+                "somePassword",
+                "NOTAROL",
+                "someName",
+                "someLastName",
+                "123456789",
+                "someAddress"
+        );
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(usuarioRequest)))
+                .andExpect(status().isBadRequest());
+        verify(usuarioService, never()).registrarUsuario(any());
+    }
+    @Test
+    public void createUser_atNormalMethod_duplicateEmail_returns400() throws Exception {
+        UsuarioRequest usuarioRequest = new UsuarioRequest(
+                "someEmail",
+                "somePassword",
+                "CLIENTE",
+                "someName",
+                "someLastName",
+                "123456789",
+                "someAddress"
+        );
+        when(usuarioService.registrarUsuario(any()))
+                .thenThrow(new IllegalArgumentException("El email ya está registrado"));
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(usuarioRequest)))
+                .andExpect(status().isBadRequest());
+    }
+    @Test
+    @WithMockUser(roles = "ADMIN")
     public void createUser_atAdminMethod_returnsNewUser() throws Exception {
         UsuarioRequest usuarioRequest = new UsuarioRequest(
                 "someEmail",
@@ -321,14 +395,37 @@ public class UserControllerTest {
                 "someAddress",
                 new ArrayList<>()
         );
-        when(usuarioService.actualizarUsuario(1L, usuario)).thenReturn(usuarioDTO);
+        when(usuarioService.actualizarUsuario(eq(1L), any(Usuario.class))).thenReturn(usuarioDTO);
 
         mockMvc.perform(put("/api/usuarios/detalle/{id}", 1L)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(usuarioRequest)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
 
+        verify(usuarioService, times(1)).actualizarUsuario(eq(1L), any(Usuario.class));
+    }
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    public void putUser_userNotFound_returns400() throws Exception {
+        UsuarioRequest usuarioRequest = new UsuarioRequest(
+                "someEmail",
+                "somePassword",
+                "CLIENTE",
+                "someName",
+                "someLastName",
+                "123456789",
+                "someAddress"
+        );
+        when(usuarioService.actualizarUsuario(eq(1L), any(Usuario.class)))
+                .thenThrow(new IllegalArgumentException("Usuario no encontrado"));
+
+        mockMvc.perform(put("/api/usuarios/detalle/{id}", 1L)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(usuarioRequest)))
+                .andExpect(status().isBadRequest());
     }
     @Test
     public void putUser_withInvalidRole_returnsUser() throws Exception {
@@ -365,6 +462,14 @@ public class UserControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "VETERINARIO")
+    public void getUser_asVeterinario_returns403() throws Exception {
+        mockMvc.perform(get("/api/usuarios/detalle/{id}", 1L)
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+        verify(usuarioService, never()).obtenerUsuarioPorId(any());
+    }
+    @Test
     @WithMockUser(roles = "ADMIN")
     public void deleteUser_returnsNoUser() throws Exception {
 
@@ -373,6 +478,14 @@ public class UserControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(usuarioService, times(1)).eliminarUsuario(1L);
+    }
+    @Test
+    @WithMockUser(roles = "VETERINARIO")
+    public void deleteUser_asVeterinario_returns403() throws Exception {
+        mockMvc.perform(delete("/api/usuarios/detalle/{id}", 1L)
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+        verify(usuarioService, never()).eliminarUsuario(any());
     }
     @Test
     public void deleteUser_noExecution() throws Exception {
@@ -404,6 +517,25 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$[0].id").value(1));
     }
 
+    @Test
+    @WithMockUser(roles = "VETERINARIO")
+    public void getUsers_asVeterinario_returnsUsers() throws Exception {
+        UsuarioDTO usuarioDTO = new UsuarioDTO(
+                1L,
+                "someEmail",
+                "someName",
+                "someLastName",
+                "123456789",
+                "someAddress",
+                new ArrayList<>()
+        );
+        when(usuarioService.listarUsuarios()).thenReturn(List.of(usuarioDTO));
+
+        mockMvc.perform(get("/api/usuarios")
+                .with(csrf())
+        ).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
     @Test
     public void getUsers_withInvalidRole_returns403() throws Exception {
         when(usuarioService.listarUsuarios()).thenReturn(List.of());

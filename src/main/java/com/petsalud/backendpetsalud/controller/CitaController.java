@@ -41,6 +41,8 @@ public class CitaController {
         );
     }
 
+    // Intentionally no @PreAuthorize: any authenticated user may schedule an appointment.
+    // Ownership is enforced downstream in CitaServiceImpl.agendarCita via checkForPet.
     @PostMapping
     @Operation(
             operationId = "agendarCita",

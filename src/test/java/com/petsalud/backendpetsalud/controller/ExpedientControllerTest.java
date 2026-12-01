@@ -96,6 +96,37 @@ class ExpedientControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    void agregarRegistro_serviceThrowsBadRequest() throws Exception {
+
+        when(expedienteMedicoService.agregarRegistro(
+                anyLong(),
+                anyLong(),
+                any(ExpedienteMedico.class)
+        )).thenThrow(new IllegalArgumentException("Mascota no encontrada"));
+
+        mockMvc.perform(post("/api/expedientes")
+                        .param("mascotaId", "1")
+                        .param("veterinarioId", "2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void agregarRegistro_unauthenticated_forbidden() throws Exception {
+
+        mockMvc.perform(post("/api/expedientes")
+                        .param("mascotaId", "1")
+                        .param("veterinarioId", "2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(expedienteMedicoService);
+    }
+
+    @Test
     @WithMockUser(roles = "CLIENTE")
     void agregarRegistro_withCliente_forbidden() throws Exception {
 

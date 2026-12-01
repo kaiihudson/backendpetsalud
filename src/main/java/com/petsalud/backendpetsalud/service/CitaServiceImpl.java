@@ -58,8 +58,8 @@ public class CitaServiceImpl implements CitaService {
         Veterinario veterinario = veterinarioRepository.findById(veterinarioId).orElseThrow(()-> new EntityNotFoundException("Veterinario no encontrado"));
         long appointmentDuration = 45;
         // tiene horas disponibles en el horario?
-        if (fechaHora.toLocalTime().isAfter(veterinario.getInicioTurno())
-                && fechaHora.toLocalTime().isBefore(
+        if (!fechaHora.toLocalTime().isBefore(veterinario.getInicioTurno())
+                && !fechaHora.toLocalTime().isAfter(
                         veterinario.getFinTurno().minusMinutes(appointmentDuration))){
             // verificar disponibilidad si hay horas
             List<Cita> citas = citaRepository.getAllByVeterinarioIdOrderByFechaHoraAsc(veterinario.getId());

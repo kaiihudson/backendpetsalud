@@ -120,6 +120,7 @@ public class AppointmentServiceTest {
 
         try {
             citaService.agendarCita(mascotaId, veterinarioId, fechaHora, motivo, username);
+            fail("Se esperaba IllegalArgumentException");
         } catch (IllegalArgumentException e) {
             assertEquals("La cita no puede ocurrir en un tiempo ya pasado", e.getMessage());
         }
@@ -136,6 +137,7 @@ public class AppointmentServiceTest {
         when(usuarioService.checkForPet(any(), any())).thenReturn(true);
         try {
             citaService.agendarCita(mascotaId, veterinarioId, NOW, motivo, username);
+            fail("Se esperaba EntityNotFoundException");
         } catch (EntityNotFoundException e) {
             assertEquals("Mascota no encontrada", e.getMessage());
         }
@@ -157,6 +159,7 @@ public class AppointmentServiceTest {
         when(usuarioService.checkForPet(any(), any())).thenReturn(true);
         try {
             citaService.agendarCita(mascotaId, veterinarioId, NOW, motivo, username);
+            fail("Se esperaba EntityNotFoundException");
         } catch (EntityNotFoundException e) {
             assertEquals("Veterinario no encontrado", e.getMessage());
         }
@@ -177,6 +180,7 @@ public class AppointmentServiceTest {
         when(usuarioService.checkForPet(any(), any())).thenReturn(true);
         try {
             citaService.agendarCita(mascotaId, veterinarioId, NOW, motivo, username);
+            fail("Se esperaba EntityNotFoundException");
         } catch (EntityNotFoundException e) {
             assertEquals("Veterinario no encontrado", e.getMessage());
         }
@@ -519,12 +523,14 @@ public class AppointmentServiceTest {
         when(mascotaRepository.findById(any())).thenReturn(Optional.of(mascota));
         when(veterinarioRepository.findById(2L)).thenReturn(Optional.of(veterinario));
         when(citaRepository.getAllByVeterinarioIdOrderByFechaHoraAsc(2L)).thenReturn(List.of(citaPrevia, citaPrevia2));
+        when(citaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(usuarioService.checkForPet(any(), any())).thenReturn(true);
         try {
             Cita newCita = citaService.agendarCita(mascotaId, veterinarioId, fecha, motivo, username);
-            //TODO: do this
-            System.out.println(newCita);
-            assert true;
+            assertNotNull(newCita);
+            assertEquals(AppointmentStatus.AGENDADA, newCita.getEstado());
+            assertEquals(fecha, newCita.getFechaHora());
+            verify(citaRepository, times(1)).save(any(Cita.class));
         } catch (EntityNotFoundException | IllegalArgumentException e){
             fail();
         }
@@ -873,5 +879,147 @@ public class AppointmentServiceTest {
         List<Cita> citas = citaService.listarCitasEntreFechas(inicio, fin);
 
         assertEquals(1, citas.size());
+    }
+
+    // checkAvailability returns true when the two 45-min windows overlap (boundaries inclusive)
+    @Test
+    public void checkAvailability_noOverlap_returnsFalse() {
+        LocalDateTime checker = NOW.plusMinutes(46);
+        assertFalse(citaService.checkAvailability(NOW, checker, 45));
+    }
+
+    @Test
+    public void checkAvailability_exactBackToBack_returnsTrue() {
+        // checker starts exactly when target ends -> still counts as overlap (inclusive boundary)
+        LocalDateTime checker = NOW.plusMinutes(45);
+        assertTrue(citaService.checkAvailability(NOW, checker, 45));
+    }
+
+    @Test
+    public void checkAvailability_partialOverlap_returnsTrue() {
+        LocalDateTime checker = NOW.plusMinutes(30);
+        assertTrue(citaService.checkAvailability(NOW, checker, 45));
+    }
+
+    @Test
+    public void checkAvailability_checkerStartsBeforeTargetEnds_returnsTrue() {
+        LocalDateTime target = NOW.plusMinutes(10);
+        assertTrue(citaService.checkAvailability(target, NOW, 45));
+    }
+
+    @Test
+    public void agendarCita_exactlyAtShiftStart_success() {
+        // boundaries are inclusive: appointment at inicioTurno is allowed
+        LocalDateTime appointment = NOW.plusDays(1)
+                .withHour(SHIFT_START.getHour())
+                .withMinute(SHIFT_START.getMinute())
+                .withSecond(0)
+                .withNano(0);
+        new Mascota();
+        Mascota mascota = Mascota.builder().id(1L).nombre("somePetName").build();
+        new Veterinario();
+        Veterinario veterinario = Veterinario.builder()
+                .id(2L)
+                .nombre("someName")
+                .inicioTurno(SHIFT_START)
+                .finTurno(SHIFT_END)
+                .build();
+        when(mascotaRepository.findById(any())).thenReturn(Optional.of(mascota));
+        when(veterinarioRepository.findById(2L)).thenReturn(Optional.of(veterinario));
+        when(citaRepository.getAllByVeterinarioIdOrderByFechaHoraAsc(2L)).thenReturn(List.of());
+        when(citaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(usuarioService.checkForPet(any(), any())).thenReturn(true);
+
+        Cita newCita = citaService.agendarCita(1L, 2L, appointment, "motivo", "user");
+        assertNotNull(newCita);
+        assertEquals(AppointmentStatus.AGENDADA, newCita.getEstado());
+    }
+
+    @Test
+    public void agendarCita_latestValidSlot_success() {
+        // boundaries are inclusive: appointment exactly at finTurno - 45min is allowed
+        LocalTime latestStart = SHIFT_END.minusMinutes(45);
+        LocalDateTime appointment = NOW.plusDays(1)
+                .withHour(latestStart.getHour())
+                .withMinute(latestStart.getMinute())
+                .withSecond(0)
+                .withNano(0);
+        new Mascota();
+        Mascota mascota = Mascota.builder().id(1L).nombre("somePetName").build();
+        new Veterinario();
+        Veterinario veterinario = Veterinario.builder()
+                .id(2L)
+                .nombre("someName")
+                .inicioTurno(SHIFT_START)
+                .finTurno(SHIFT_END)
+                .build();
+        when(mascotaRepository.findById(any())).thenReturn(Optional.of(mascota));
+        when(veterinarioRepository.findById(2L)).thenReturn(Optional.of(veterinario));
+        when(citaRepository.getAllByVeterinarioIdOrderByFechaHoraAsc(2L)).thenReturn(List.of());
+        when(citaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(usuarioService.checkForPet(any(), any())).thenReturn(true);
+
+        Cita newCita = citaService.agendarCita(1L, 2L, appointment, "motivo", "user");
+        assertNotNull(newCita);
+    }
+
+    @Test
+    public void agendarCita_oneMinutePastLatestSlot_failure() {
+        LocalTime tooLate = SHIFT_END.minusMinutes(45).plusMinutes(1);
+        LocalDateTime appointment = NOW.plusDays(1)
+                .withHour(tooLate.getHour())
+                .withMinute(tooLate.getMinute())
+                .withSecond(0)
+                .withNano(0);
+        new Mascota();
+        Mascota mascota = Mascota.builder().id(1L).nombre("somePetName").build();
+        new Veterinario();
+        Veterinario veterinario = Veterinario.builder()
+                .id(2L)
+                .nombre("someName")
+                .inicioTurno(SHIFT_START)
+                .finTurno(SHIFT_END)
+                .build();
+        when(mascotaRepository.findById(any())).thenReturn(Optional.of(mascota));
+        when(veterinarioRepository.findById(2L)).thenReturn(Optional.of(veterinario));
+        when(usuarioService.checkForPet(any(), any())).thenReturn(true);
+
+        try {
+            citaService.agendarCita(1L, 2L, appointment, "motivo", "user");
+            fail("Se esperaba IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Hora no valida", e.getMessage());
+        }
+    }
+
+    @Test
+    public void agendarCita_checkForPetThrows_propagates() {
+        when(usuarioService.checkForPet(any(), any()))
+                .thenThrow(new IllegalArgumentException("Usuario no encontrado"));
+        try {
+            citaService.agendarCita(1L, 2L, NOW.plusDays(1), "motivo", "user");
+            fail("Se esperaba IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Usuario no encontrado", e.getMessage());
+        }
+    }
+
+    @Test
+    public void cancelarCita_setsStatusAndSaves() {
+        Cita cita = Cita.builder()
+                .id(1L)
+                .fechaHora(NOW)
+                .estado(AppointmentStatus.AGENDADA)
+                .motivo("motivo")
+                .mascota(new Mascota())
+                .veterinario(Usuario.builder().rol(Rol.VETERINARIO).build())
+                .build();
+        when(citaRepository.findById(1L)).thenReturn(Optional.of(cita));
+        when(citaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        citaService.cancelarCita(1L);
+
+        assertEquals(AppointmentStatus.CANCELADA, cita.getEstado());
+        verify(citaRepository, times(1)).save(cita);
     }
 }

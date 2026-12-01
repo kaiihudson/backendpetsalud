@@ -20,7 +20,7 @@ import java.util.*;
 import static java.time.LocalDateTime.now;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class SaleServiceTest {
@@ -88,6 +88,10 @@ public class SaleServiceTest {
         assertNotNull(newVenta.usuario().nombre());
         assertNotNull(newVenta.usuario().apellido());
         assertNotNull(newVenta.usuario().direccion());
+        // stock was decremented from 1 to 0 and product saved
+        assertEquals(0, producto.getStock());
+        verify(productoRepository, times(1)).save(producto);
+        verify(ventaRepository, times(1)).save(any(Venta.class));
     }
     // create Sale with invalid user
     @Test
@@ -243,7 +247,7 @@ public class SaleServiceTest {
     public void getSale_withSpecificId_noSaleFound(){
         when(ventaRepository.findById(1L)).thenReturn(Optional.empty());
         Optional<VentaDTO> venta = ventaService.obtenerVentaPorId(1L);
-        assertNotNull(venta);
+        assertTrue(venta.isEmpty());
     }
     // get sale with valid id
     // expects to return only the sale you asked for
@@ -328,5 +332,88 @@ public class SaleServiceTest {
         when(ventaRepository.findByUsuarioId(any())).thenReturn(List.of());
         List<VentaDTO> ventas = ventaService.listarVentasPorUsuario(1L);
         assertEquals(0, ventas.size());
+    }
+    // create sale with empty product list -> total 0, empty products
+    @Test
+    public void createSale_withEmptyProductList(){
+        new Usuario();
+        Usuario usuario = Usuario.builder()
+                .id(1L)
+                .nombre("someUser")
+                .mascotas(new ArrayList<>())
+                .build();
+        when(usuarioRepository.findById(any())).thenReturn(Optional.of(usuario));
+        when(productoRepository.findAllById(any())).thenReturn(List.of());
+        when(ventaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VentaDTO venta = ventaService.realizarVenta(1L, List.of());
+
+        assertEquals(BigDecimal.ZERO, venta.total());
+        assertTrue(venta.productos().isEmpty());
+    }
+    // create sale with duplicate product ids -> findAllById returns fewer -> error
+    @Test
+    public void createSale_withDuplicateProductIds(){
+        new Usuario();
+        Usuario usuario = Usuario.builder()
+                .id(1L)
+                .nombre("someUser")
+                .mascotas(new ArrayList<>())
+                .build();
+        new Producto();
+        Producto producto1 = Producto.builder()
+                .id(1L)
+                .nombre("someProduct")
+                .categoria(ProductCategory.ACCESORIO)
+                .precio(BigDecimal.valueOf(100L))
+                .stock(5).build();
+        when(usuarioRepository.findById(any())).thenReturn(Optional.of(usuario));
+        when(productoRepository.findAllById(any())).thenReturn(List.of(producto1));
+
+        try {
+            ventaService.realizarVenta(1L, List.of(1L, 1L));
+            fail("Se esperaba IllegalArgumentException por productos duplicados");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Algunos productos no fueron encontrados", e.getMessage());
+        }
+    }
+    // create sale where second product has no stock -> exception thrown; @Transactional rolls back product1's decrement in production.
+    // Mock-level assertions document the call sequence (save invoked before the failure).
+    @Test
+    public void createSale_secondProductNoStock_firstStockDecremented() {
+        new Usuario();
+        Usuario usuario = Usuario.builder()
+                .id(1L)
+                .nombre("someUser")
+                .mascotas(new ArrayList<>())
+                .build();
+        new Producto();
+        Producto producto1 = Producto.builder()
+                .id(1L)
+                .nombre("productOne")
+                .categoria(ProductCategory.ACCESORIO)
+                .precio(BigDecimal.valueOf(100L))
+                .stock(1).build();
+        new Producto();
+        Producto producto2 = Producto.builder()
+                .id(2L)
+                .nombre("productTwo")
+                .categoria(ProductCategory.ACCESORIO)
+                .precio(BigDecimal.valueOf(200L))
+                .stock(0).build();
+        when(usuarioRepository.findById(any())).thenReturn(Optional.of(usuario));
+        when(productoRepository.findAllById(any())).thenReturn(List.of(producto1, producto2));
+
+        try {
+            ventaService.realizarVenta(1L, List.of(1L, 2L));
+            fail("Se esperaba IllegalArgumentException por falta de stock");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage().contains("no tiene stock disponible"));
+        }
+        // documents current non-transactional behavior: product1 stock was already saved decremented
+        assertEquals(0, producto1.getStock());
+        verify(productoRepository, times(1)).save(producto1);
+        verify(productoRepository, never()).save(producto2);
+        verify(ventaRepository, never()).save(any());
     }
 }

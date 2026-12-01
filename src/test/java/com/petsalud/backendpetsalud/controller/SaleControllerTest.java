@@ -186,13 +186,47 @@ public class SaleControllerTest {
 
         Long ventaId = 1L;
 
-        mockMvc.perform(get("/api/ventas")
+        mockMvc.perform(get("/api/ventas/{id}", ventaId)
                         .with(csrf())
-                        .param("usuarioId", ventaId.toString())
                 )
                 .andExpect(status().isForbidden());
 
         verify(ventaService, never()).obtenerVentaPorId(ventaId);
+    }
+    // get a sale that does not exist, returns 404
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    public void getSale_notFound_returns404() throws Exception{
+
+        Long ventaId = 99L;
+        when(ventaService.obtenerVentaPorId(ventaId)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/ventas/{id}", ventaId)
+                        .with(csrf())
+                )
+                .andExpect(status().isNotFound());
+
+        verify(ventaService, times(1)).obtenerVentaPorId(ventaId);
+    }
+    // create a sale with invalid data, returns 400
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    public void makeSale_invalidData_returns400() throws Exception{
+
+        Long usuarioId = 1L;
+        List<Long> productosId = List.of(1L, 2L);
+        when(ventaService.realizarVenta(usuarioId, productosId))
+                .thenThrow(new IllegalArgumentException("Usuario no encontrado"));
+
+        mockMvc.perform(post("/api/ventas")
+                        .with(csrf())
+                        .param("usuarioId", usuarioId.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(productosId))
+                )
+                .andExpect(status().isBadRequest());
+
+        verify(ventaService, times(1)).realizarVenta(usuarioId, productosId);
     }
     // create a sale as an admin, returns new sale
     @Test
@@ -315,14 +349,43 @@ public class SaleControllerTest {
     @WithMockUser(username = "cliente", roles = "CLIENTE")
     public void getSales_returnNoSale() throws Exception{
 
-        Long usuarioId= 1L;
-
         mockMvc.perform(get("/api/ventas")
                         .with(csrf())
                 )
                 .andExpect(status().isForbidden());
 
-        verify(ventaService, never()).listarVentasPorUsuario(usuarioId);
+        verify(ventaService, never()).listarTodasLasVentas();
+    }
+    // list sales for a user with no sales, returns empty list
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    public void getSale_forClient_returnEmptySales() throws Exception{
+
+        Long usuarioId = 1L;
+        when(ventaService.listarVentasPorUsuario(usuarioId)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/ventas/usuario/{usuarioId}", usuarioId)
+                        .with(csrf())
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(ventaService, times(1)).listarVentasPorUsuario(usuarioId);
+    }
+    // list all sales when there are none, returns empty list
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    public void getSales_returnEmptyList() throws Exception{
+
+        when(ventaService.listarTodasLasVentas()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/ventas")
+                        .with(csrf())
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(ventaService, times(1)).listarTodasLasVentas();
     }
 
 }

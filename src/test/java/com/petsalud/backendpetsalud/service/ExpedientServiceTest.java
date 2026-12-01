@@ -15,9 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 @ExtendWith(MockitoExtension.class)
 public class ExpedientServiceTest {
@@ -111,8 +110,11 @@ public class ExpedientServiceTest {
         when(expedienteMedicoRepository.save(record)).thenReturn(record);
 
         ExpedienteMedico exp =  expedienteMedicoService.agregarRegistro(mascotaId, veterinarioId, record);
-        assertEquals(exp.getId().longValue(), 1L);
+        assertEquals(1L, exp.getId());
         assertEquals(vet, exp.getVeterinario());
+        assertEquals(mascota, exp.getMascota());
+        assertEquals(NOW, exp.getFecha());
+        verify(expedienteMedicoRepository, times(1)).save(any(ExpedienteMedico.class));
     }
 
     @Test
@@ -151,7 +153,7 @@ public class ExpedientServiceTest {
         try {expedienteMedicoService.agregarRegistro(mascotaId, veterinarioId, record);
             fail();
         } catch (IllegalArgumentException e) {
-            assertEquals(e.getMessage(), "Mascota no encontrada");
+            assertEquals("Mascota no encontrada", e.getMessage());
         }
     }
 
@@ -220,7 +222,7 @@ public class ExpedientServiceTest {
             expedienteMedicoService.agregarRegistro(mascotaId, veterinarioId, record);
             fail();
         } catch (IllegalArgumentException e) {
-            assertEquals(e.getMessage(), "Veterinario no encontrado");
+            assertEquals("Veterinario no encontrado", e.getMessage());
         }
     }
 
@@ -281,15 +283,19 @@ public class ExpedientServiceTest {
                 .veterinario(vet)
                 .build();
         when(expedienteMedicoRepository.findById(1L)).thenReturn(Optional.of(record));
-        expedienteMedicoService.obtenerRegistroPorId(idRegistro);
+        Optional<ExpedienteMedico> result = expedienteMedicoService.obtenerRegistroPorId(idRegistro);
+        assertTrue(result.isPresent());
+        assertEquals(record, result.get());
+        verify(expedienteMedicoRepository, times(1)).findById(1L);
     }
 
     @Test
     void getRegistro_invalidID_failure(){
         Long idRegistro = 1L;
         when(expedienteMedicoRepository.findById(1L)).thenReturn(Optional.empty());
-        expedienteMedicoService.obtenerRegistroPorId(idRegistro);
-        assertEquals(expedienteMedicoRepository.findById(1L), Optional.empty());
+        Optional<ExpedienteMedico> result = expedienteMedicoService.obtenerRegistroPorId(idRegistro);
+        assertTrue(result.isEmpty());
+        verify(expedienteMedicoRepository, times(1)).findById(1L);
     }
 
     @Test
@@ -353,70 +359,17 @@ public class ExpedientServiceTest {
         when(expedienteMedicoRepository .findByMascotaId(mascotaId)).thenReturn(List.of(record));
 
         List<ExpedienteMedico> exp = expedienteMedicoService.listarRegistrosPorMascota(mascotaId);
-        assertEquals(exp.size(), 1);
+        assertEquals(1, exp.size());
     }
 
     @Test
-    void getMascotaRegistros_mascotaInvalid_failure(){
-        Long mascotaId = 1L;
-        new Usuario();
-        Usuario usuario = Usuario.builder()
-                .id(1L)
-                .email("someEmail")
-                .password("someEncodedPassword")
-                .nombre("someNombre")
-                .apellido("someApellido")
-                .telefono("someTelefono")
-                .direccion("someDireccion")
-                .rol(Rol.CLIENTE)
-                .mascotas(new ArrayList<>())
-                .ventas(new ArrayList<>())
-                .recompensas(new ArrayList<>())
-                .notificaciones(new ArrayList<>())
-                .build();
-        new Mascota();
-        Mascota mascota = Mascota.builder()
-                .id(1L)
-                .nombre("someNombre")
-                .especie("someEspecie")
-                .raza("someRaza")
-                .fechaNacimiento(LocalDate.from(NOW.minusDays(283)))
-                .sexo("someSexo")
-                .propietario(usuario)
-                .citas(new ArrayList<>())
-                .expedientesMedicos(new ArrayList<>())
-                .build();
-        new Veterinario();
-        Veterinario vet = Veterinario.builder()
-                .inicioTurno(LocalTime.NOON)
-                .finTurno(LocalTime.MIDNIGHT)
-                .id(2L)
-                .email("someEmailnew")
-                .password("someotherPassword")
-                .nombre("someOtherName")
-                .apellido("someOtherLastName")
-                .telefono("someTelefono")
-                .direccion("someDireccion")
-                .rol(Rol.VETERINARIO)
-                .mascotas(new ArrayList<>())
-                .ventas(new ArrayList<>())
-                .recompensas(new ArrayList<>())
-                .notificaciones(new ArrayList<>())
-                .build();
-        new ExpedienteMedico();
-        ExpedienteMedico record = ExpedienteMedico.builder()
-                .id(1L)
-                .fecha(NOW)
-                .descripcion("someDescripcion")
-                .diagnostico("someDiagnostic")
-                .tratamiento("someTratamiento")
-                .mascota(mascota)
-                .veterinario(vet)
-                .build();
-        when(expedienteMedicoRepository .findByMascotaId(mascotaId)).thenReturn(List.of(record));
+    void getMascotaRegistros_emptyList(){
+        Long mascotaId = 999L;
+        when(expedienteMedicoRepository.findByMascotaId(mascotaId)).thenReturn(List.of());
 
         List<ExpedienteMedico> exp = expedienteMedicoService.listarRegistrosPorMascota(mascotaId);
-        assertEquals(exp.size(), 1);
+        assertTrue(exp.isEmpty());
+        verify(expedienteMedicoRepository, times(1)).findByMascotaId(mascotaId);
     }
 
     @Test

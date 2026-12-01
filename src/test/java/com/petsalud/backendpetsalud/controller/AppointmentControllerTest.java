@@ -237,12 +237,14 @@ public class AppointmentControllerTest {
         Usuario user = Usuario.builder().id(veterinarioId).rol(Rol.VETERINARIO).build();
         new Cita();
         Cita cita =  Cita.builder().id(1L).veterinario(user).build();
-        when(citaService.listarCitasPorMascota(any())).thenReturn(Collections.singletonList(cita));
+        when(citaService.listarCitasPorVeterinario(veterinarioId)).thenReturn(Collections.singletonList(cita));
         mockMvc.perform(
                         get("/api/citas/veterinario/{id}", veterinarioId)
                                 .with(csrf())
                 )
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        verify(citaService, times(1)).listarCitasPorVeterinario(veterinarioId);
     }
     @Test
     @WithMockUser
@@ -274,35 +276,110 @@ public class AppointmentControllerTest {
     @Test
     @WithMockUser
     public void getAppointmentByRange_wrongTyping() throws Exception {
-        String inicio = "2026-06-06";
-        String finalize = "2307-2026";
+        String inicio = "not-a-date";
+        String finalize = "2026-06-07T00:00:00";
         mockMvc.perform(get("/api/citas/entre-fechas")
                         .with(csrf())
                         .param("inicio", inicio)
                         .param("fin", finalize))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isBadRequest());
+        verify(citaService, never()).listarCitasEntreFechas(any(), any());
     }
     @Test
     @WithMockUser
     public void getAppointmentByRange_wrongRange_equals() throws Exception {
-        String inicio = "2026-06-06";
-        String finalize = "2026-06-06";
+        String inicio = "2026-06-06T00:00:00";
+        String finalize = "2026-06-06T00:00:00";
         mockMvc.perform(get("/api/citas/entre-fechas")
                         .with(csrf())
                         .param("inicio", inicio)
                         .param("fin", finalize))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isBadRequest());
+        verify(citaService, never()).listarCitasEntreFechas(any(), any());
     }
     @Test
     @WithMockUser
     public void getAppointmentByRange_wrongRange_negative() throws Exception {
-        String inicio = "2026-06-06";
-        String finalize = "2026-06-05";
+        String inicio = "2026-06-06T00:00:00";
+        String finalize = "2026-06-05T00:00:00";
         mockMvc.perform(get("/api/citas/entre-fechas")
                         .with(csrf())
                         .param("inicio", inicio)
                         .param("fin", finalize))
-                .andExpect(status().is4xxClientError());
-
+                .andExpect(status().isBadRequest());
+        verify(citaService, never()).listarCitasEntreFechas(any(), any());
+    }
+    @Test
+    @WithMockUser
+    public void getAppointmentByRange_emptyResult() throws Exception {
+        String inicio = "2026-06-06T00:00:00";
+        String finalize = "2026-06-07T00:00:00";
+        when(citaService.listarCitasEntreFechas(any(), any())).thenReturn(Collections.emptyList());
+        mockMvc.perform(get("/api/citas/entre-fechas")
+                        .with(csrf())
+                        .param("inicio", inicio)
+                        .param("fin", finalize))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+    @Test
+    @WithMockUser
+    public void agendarCita_malformedDate_returns400() throws Exception {
+        mockMvc.perform(post("/api/citas")
+                        .with(csrf())
+                        .param("mascotaId", "1")
+                        .param("veterinarioId", "1")
+                        .param("fechaHora", "not-a-date")
+                        .param("motivo", "motivo"))
+                .andExpect(status().isBadRequest());
+        verify(citaService, never()).agendarCita(any(), any(), any(), any(), any());
+    }
+    @Test
+    @WithMockUser
+    public void agendarCita_entityNotFound_returns400() throws Exception {
+        when(citaService.agendarCita(any(), any(), any(), any(), any()))
+                .thenThrow(new jakarta.persistence.EntityNotFoundException("Mascota no encontrada"));
+        mockMvc.perform(post("/api/citas")
+                        .with(csrf())
+                        .param("mascotaId", "1")
+                        .param("veterinarioId", "1")
+                        .param("fechaHora", LocalDateTime.now().plusDays(1).toString())
+                        .param("motivo", "motivo"))
+                .andExpect(status().isBadRequest());
+    }
+    @Test
+    @WithMockUser(roles = "VETERINARIO")
+    public void putAppointment_asVeterinario_valid() throws Exception {
+        String motivo = "someMotivo";
+        Mascota mascota = Mascota.builder().id(1L).nombre("someNombreMascota").build();
+        Usuario usuario = Usuario.builder().nombre("someNombreVeterinario").rol(Rol.VETERINARIO).build();
+        Cita cita = Cita.builder()
+                .id(1L)
+                .fechaHora(LocalDateTime.now())
+                .estado(AppointmentStatus.COMPLETA)
+                .motivo(motivo)
+                .mascota(mascota)
+                .veterinario(usuario)
+                .build();
+        when(citaService.actualizarEstadoCita(any(), any())).thenReturn(cita);
+        mockMvc.perform(put("/api/citas/{id}/estado", 1L)
+                        .with(csrf())
+                        .param("estado", "COMPLETA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("COMPLETA"));
+    }
+    @Test
+    @WithMockUser(roles = "VETERINARIO")
+    public void cancelAppointment_asVeterinario_valid() throws Exception {
+        mockMvc.perform(delete("/api/citas/{id}", 1L).with(csrf()))
+                .andExpect(status().isNoContent());
+        verify(citaService, times(1)).cancelarCita(1L);
+    }
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    public void cancelAppointment_notFound_returns400() throws Exception {
+        doThrow(new IllegalArgumentException("Cita no encontrada")).when(citaService).cancelarCita(99L);
+        mockMvc.perform(delete("/api/citas/{id}", 99L).with(csrf()))
+                .andExpect(status().isBadRequest());
     }
 }
