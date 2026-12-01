@@ -3,6 +3,11 @@ package com.petsalud.backendpetsalud.controller;
 import com.petsalud.backendpetsalud.dto.AuthRequest;
 import com.petsalud.backendpetsalud.dto.JwtResponse;
 import com.petsalud.backendpetsalud.security.JwtUtils;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +35,26 @@ public class LoginController {
     }
 
     @PostMapping("/api/login")
+    @Operation(
+            operationId = "login",
+            tags = "Login",
+            description = "Authenticate a user and obtain a JWT access token"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Authentication successful",
+                    content = @Content(schema = @Schema(implementation = JwtResponse.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Bad request: malformed or missing credentials"
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized: invalid username or password"
+            )
+    })
     public ResponseEntity<?> login(
             @RequestBody AuthRequest request
     ) {

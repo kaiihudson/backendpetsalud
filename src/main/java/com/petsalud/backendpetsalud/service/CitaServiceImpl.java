@@ -3,10 +3,8 @@ package com.petsalud.backendpetsalud.service;
 import com.petsalud.backendpetsalud.entity.*;
 import com.petsalud.backendpetsalud.repository.CitaRepository;
 import com.petsalud.backendpetsalud.repository.MascotaRepository;
-import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.repository.VeterinarioRepository;
 import jakarta.persistence.EntityNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -107,7 +105,9 @@ public class CitaServiceImpl implements CitaService {
     public void cancelarCita(Long id) {
         Optional<Cita> citaReq = citaRepository.findById(id);
         if (citaReq.isPresent()) {
-            citaReq.get().setEstado(AppointmentStatus.CANCELADA);
+            Cita cita = citaReq.get();
+            cita.setEstado(AppointmentStatus.CANCELADA);
+            citaRepository.save(cita);
         } else {
             throw new IllegalArgumentException("Cita no encontrada");
         }

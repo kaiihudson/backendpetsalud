@@ -6,6 +6,13 @@ import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.service.UsuarioService;
 import com.petsalud.backendpetsalud.service.VeterinarioService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -49,6 +56,21 @@ public class  UsuarioController {
     }
 
     @PostMapping("/registro")
+    @Operation(
+            operationId = "registro",
+            tags = "Usuario",
+            description = "Create user in application"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "User created successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Bad request: empty email/password, forbidden role or email already registered"
+            )
+    })
     public ResponseEntity<String> registrarUsuario(@RequestBody UsuarioRequest usuario) {
 
         try {
@@ -67,6 +89,22 @@ public class  UsuarioController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/registro/admin")
+    @SecurityRequirement(name = "Bearer Authentication")
+    @Operation(
+            operationId = "registroAdmin",
+            tags = "Usuario",
+            description = "Create user in application as admin, allowing to create roles forbidden to normal client"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "User created successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Bad request: empty email/password or invalid role"
+            )
+    })
     public ResponseEntity<String> registrarUsuarioAsAdmin(@RequestBody UsuarioRequest usuario) {
         try {
             if (usuario.password().isEmpty() || usuario.email().isEmpty()) {
@@ -85,6 +123,23 @@ public class  UsuarioController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/detalle/{id}")
+    @SecurityRequirement(name = "Bearer Authentication")
+    @Operation(
+            operationId = "obtenerUsuarioPorId",
+            tags = "Usuario",
+            description = "Get a user by its ID"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "User found",
+                    content = @Content(schema = @Schema(implementation = UsuarioDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "User not found"
+            )
+    })
     public ResponseEntity<UsuarioDTO> obtenerUsuarioPorId(@PathVariable Long id) {
         return usuarioService.obtenerUsuarioPorId(id)
                 .map(ResponseEntity::ok)
@@ -93,13 +148,44 @@ public class  UsuarioController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/detalle/{id}")
+    @SecurityRequirement(name = "Bearer Authentication")
+    @Operation(
+            operationId = "actualizarUsuario",
+            tags = "Usuario",
+            description = "Update an existing user's information"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "User updated successfully",
+                    content = @Content(schema = @Schema(implementation = UsuarioDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Bad request: user not found or invalid role"
+            )
+    })
     public ResponseEntity<UsuarioDTO> actualizarUsuario(@PathVariable Long id, @RequestBody UsuarioRequest usuario) {
-        UsuarioDTO usuarioActualizado = usuarioService.actualizarUsuario(id, translateRequest(usuario));
-        return ResponseEntity.ok(usuarioActualizado);
+        try {
+            UsuarioDTO usuarioActualizado = usuarioService.actualizarUsuario(id, translateRequest(usuario));
+            return ResponseEntity.ok(usuarioActualizado);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/detalle/{id}")
+    @SecurityRequirement(name = "Bearer Authentication")
+    @Operation(
+            operationId = "eliminarUsuario",
+            tags = "Usuario",
+            description = "Delete a user by its ID"
+    )
+    @ApiResponse(
+            responseCode = "204",
+            description = "User deleted successfully"
+    )
     public ResponseEntity<Void> eliminarUsuario(@PathVariable Long id) {
         usuarioService.eliminarUsuario(id);
         return ResponseEntity.noContent().build();
@@ -107,6 +193,17 @@ public class  UsuarioController {
 
     @PreAuthorize("hasRole('ADMIN') or hasRole('VETERINARIO')")
     @GetMapping
+    @SecurityRequirement(name = "Bearer Authentication")
+    @Operation(
+            operationId = "listarUsuarios",
+            tags = "Usuario",
+            description = "List all users in the system"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Users retrieved successfully",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = UsuarioDTO.class)))
+    )
     public ResponseEntity<List<UsuarioDTO>> listarUsuarios() {
         List<UsuarioDTO> usuarios = usuarioService.listarUsuarios();
         return ResponseEntity.ok(usuarios);

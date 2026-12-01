@@ -26,6 +26,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/login", "/api/usuarios/registro").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/ventas/**").hasAnyRole("ADMIN", "VETERINARIO")
+                        .requestMatchers(
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/v3/api-docs/**"
+                        ).permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
