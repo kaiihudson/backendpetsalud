@@ -1,7 +1,6 @@
 package com.petsalud.backendpetsalud;
 
 import com.petsalud.backendpetsalud.security.JwtUtils;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,10 +8,9 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.testng.Assert;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.testng.Assert.assertThrows;
 
 @SpringBootTest(classes = BackendpetsaludApplication.class)
 public class LoginTest {
@@ -23,7 +21,7 @@ public class LoginTest {
         String baseUsername = "test";
         String encoded = jwtUtils.generateToken(baseUsername);
         String decodedUsername = jwtUtils.extractUsername(encoded.replace("Bearer ", ""));
-        Assert.assertEquals(decodedUsername, baseUsername);
+        assertEquals(baseUsername, decodedUsername);
     }
 
     @Mock
@@ -36,7 +34,7 @@ public class LoginTest {
 
         Authentication authentication = authenticationManager.authenticate(token);
 
-        Assertions.assertNotNull(authentication);
+        assertNotNull(authentication);
         verify(authenticationManager, times(1)).authenticate(token);
     }
 
