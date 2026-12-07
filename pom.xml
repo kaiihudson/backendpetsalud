@@ -130,6 +130,8 @@
 										<include>com/petsalud/backendpetsalud/service/UsuarioServiceImpl</include>
 										<include>com/petsalud/backendpetsalud/service/CitaServiceImpl</include>
 										<include>com/petsalud/backendpetsalud/service/ExpedienteMedicoServiceImpl</include>
+										<include>com/petsalud/backendpetsalud/service/MascotaServiceImpl</include>
+										<include>com/petsalud/backendpetsalud/service/VeterinarioServiceImpl</include>
 									</includes>
 									<limits>
 										<limit>
