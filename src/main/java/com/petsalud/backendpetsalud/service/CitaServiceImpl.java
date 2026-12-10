@@ -6,6 +6,7 @@ import com.petsalud.backendpetsalud.repository.MascotaRepository;
 import com.petsalud.backendpetsalud.repository.VeterinarioRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -44,6 +45,7 @@ public class CitaServiceImpl implements CitaService {
     }
 
     @Override
+    @Transactional
     public Cita agendarCita(Long mascotaId, Long veterinarioId, LocalDateTime fechaHora, String motivo, String username) {
         if (fechaHora.isBefore(LocalDateTime.now(clock).minusMinutes(1))) {
             throw new IllegalArgumentException("La cita no puede ocurrir en un tiempo ya pasado");
@@ -85,11 +87,13 @@ public class CitaServiceImpl implements CitaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Cita> obtenerCitaPorId(Long id) {
         return citaRepository.findById(id);
     }
 
     @Override
+    @Transactional
     public Cita actualizarEstadoCita(Long id, String nuevoEstado) {
         return citaRepository.findById(id).map(cita -> {
             try {
@@ -102,6 +106,7 @@ public class CitaServiceImpl implements CitaService {
     }
 
     @Override
+    @Transactional
     public void cancelarCita(Long id) {
         Optional<Cita> citaReq = citaRepository.findById(id);
         if (citaReq.isPresent()) {
@@ -115,16 +120,19 @@ public class CitaServiceImpl implements CitaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Cita> listarCitasPorMascota(Long mascotaId) {
         return citaRepository.findByMascotaId(mascotaId);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Cita> listarCitasPorVeterinario(Long veterinarioId) {
         return citaRepository.findByVeterinarioId(veterinarioId);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Cita> listarCitasEntreFechas(LocalDateTime inicio, LocalDateTime fin) {
         return citaRepository.findByFechaHoraBetween(inicio, fin);
     }

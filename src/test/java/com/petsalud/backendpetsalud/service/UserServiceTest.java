@@ -1,6 +1,6 @@
 package com.petsalud.backendpetsalud.service;
 
-import com.petsalud.backendpetsalud.dto.UsuarioDTO;
+import com.petsalud.backendpetsalud.dto.response.UsuarioDto;
 import com.petsalud.backendpetsalud.entity.Mascota;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
@@ -107,7 +107,7 @@ public class UserServiceTest {
                 .rol(Rol.CLIENTE)
                 .build();
         when(usuarioRepository.findById(any())).thenReturn(Optional.of(user));
-        Optional<UsuarioDTO> responseUser = usuarioService.obtenerUsuarioPorId(1L);
+        Optional<UsuarioDto> responseUser = usuarioService.obtenerUsuarioPorId(1L);
         assertNotNull(responseUser);
         responseUser.ifPresent( lambdaUser -> {
             assertEquals(lambdaUser.id(), user.getId());
@@ -121,7 +121,7 @@ public class UserServiceTest {
     @Test
     public void getUser_withID_findNothing(){
         when(usuarioRepository.findById(any())).thenReturn(Optional.empty());
-        Optional<UsuarioDTO> responseUser = usuarioService.obtenerUsuarioPorId(1L);
+        Optional<UsuarioDto> responseUser = usuarioService.obtenerUsuarioPorId(1L);
         assertNotNull(responseUser);
     }
     // get a usuario, given its email
@@ -139,7 +139,7 @@ public class UserServiceTest {
                 .rol(Rol.CLIENTE)
                 .build();
         when(usuarioRepository.findByEmail(any())).thenReturn(Optional.of(user));
-        Optional<UsuarioDTO> responseUser = usuarioService.obtenerUsuarioPorEmail("testEmail");
+        Optional<UsuarioDto> responseUser = usuarioService.obtenerUsuarioPorEmail("testEmail");
         assertNotNull(responseUser);
         responseUser.ifPresent( lambdaUser -> {
             assertEquals(lambdaUser.id(), user.getId());
@@ -153,7 +153,7 @@ public class UserServiceTest {
     @Test
     public void getUser_withEmail_findNothing(){
         when(usuarioRepository.findByEmail(any())).thenReturn(Optional.empty());
-        Optional<UsuarioDTO> responseUser = usuarioService.obtenerUsuarioPorEmail("testEmail");
+        Optional<UsuarioDto> responseUser = usuarioService.obtenerUsuarioPorEmail("testEmail");
         assertNotNull(responseUser);
     }
     // modify a usuario, with a new usuario
@@ -184,7 +184,7 @@ public class UserServiceTest {
                 .build();
         when(usuarioRepository.findById(any())).thenReturn(Optional.of(user));
         when(usuarioRepository.save(any(Usuario.class))).thenReturn(newUser);
-        UsuarioDTO responseUser = usuarioService.actualizarUsuario(1L, newUser);
+        UsuarioDto responseUser = usuarioService.actualizarUsuario(1L, newUser);
         assertNotNull(responseUser);
         assertEquals(responseUser.id(), newUser.getId());
         assertEquals(responseUser.email(), newUser.getEmail());
@@ -250,7 +250,7 @@ public class UserServiceTest {
                 .rol(Rol.CLIENTE)
                 .build();
         when(usuarioRepository.findAll()).thenReturn(Arrays.asList(user1, user2));
-        List<UsuarioDTO> usuarios = usuarioService.listarUsuarios();
+        List<UsuarioDto> usuarios = usuarioService.listarUsuarios();
         assertEquals(2, usuarios.size());
     }
     @Test
@@ -350,7 +350,7 @@ public class UserServiceTest {
     @Test
     public void listUsers_emptyList(){
         when(usuarioRepository.findAll()).thenReturn(List.of());
-        List<UsuarioDTO> usuarios = usuarioService.listarUsuarios();
+        List<UsuarioDto> usuarios = usuarioService.listarUsuarios();
         assertTrue(usuarios.isEmpty());
     }
     @Test

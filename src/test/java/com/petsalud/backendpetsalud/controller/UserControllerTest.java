@@ -1,8 +1,8 @@
 package com.petsalud.backendpetsalud.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.petsalud.backendpetsalud.dto.UsuarioDTO;
-import com.petsalud.backendpetsalud.dto.UsuarioRequest;
+import com.petsalud.backendpetsalud.dto.response.UsuarioDto;
+import com.petsalud.backendpetsalud.dto.request.UsuarioRequest;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.security.JwtUtils;
@@ -309,7 +309,7 @@ public class UserControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     public void getUser_returnsUser() throws Exception {
-        UsuarioDTO usuarioDTO = new UsuarioDTO(
+        UsuarioDto usuarioDTO = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -329,7 +329,7 @@ public class UserControllerTest {
     }
     @Test
     public void getUser_withNoSecurity_returns403() throws Exception {
-        UsuarioDTO usuarioDTO = new UsuarioDTO(
+        UsuarioDto usuarioDTO = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -386,7 +386,7 @@ public class UserControllerTest {
                 .recompensas(new ArrayList<>())
                 .notificaciones(new ArrayList<>())
                 .build();
-        UsuarioDTO usuarioDTO = new UsuarioDTO(
+        UsuarioDto usuarioDTO = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -499,7 +499,7 @@ public class UserControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     public void getUsers_returnsUsers() throws Exception {
-        UsuarioDTO usuarioDTO = new UsuarioDTO(
+        UsuarioDto usuarioDTO = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -520,7 +520,7 @@ public class UserControllerTest {
     @Test
     @WithMockUser(roles = "VETERINARIO")
     public void getUsers_asVeterinario_returnsUsers() throws Exception {
-        UsuarioDTO usuarioDTO = new UsuarioDTO(
+        UsuarioDto usuarioDTO = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",

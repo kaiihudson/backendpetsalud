@@ -1,4 +1,4 @@
-package com.petsalud.backendpetsalud.dto;
+package com.petsalud.backendpetsalud.dto.request;
 
 import org.springframework.lang.NonNull;
 

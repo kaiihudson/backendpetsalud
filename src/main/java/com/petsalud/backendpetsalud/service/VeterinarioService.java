@@ -1,6 +1,6 @@
 package com.petsalud.backendpetsalud.service;
 
-import com.petsalud.backendpetsalud.dto.VeterinarioDto;
+import com.petsalud.backendpetsalud.dto.response.VeterinarioDto;
 import com.petsalud.backendpetsalud.entity.Usuario;
 
 import java.time.LocalTime;

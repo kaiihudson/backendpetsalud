@@ -1,12 +1,13 @@
 package com.petsalud.backendpetsalud.service;
 
-import com.petsalud.backendpetsalud.dto.VeterinarioDto;
+import com.petsalud.backendpetsalud.dto.response.VeterinarioDto;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.entity.Veterinario;
 import com.petsalud.backendpetsalud.repository.VeterinarioRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalTime;
 import java.util.Objects;
@@ -32,6 +33,7 @@ public class VeterinarioServiceImpl implements VeterinarioService{
     }
 
     @Override
+    @Transactional
     public VeterinarioDto agregarVet(Usuario user, LocalTime horaInicio, LocalTime horaFim) {
         new Veterinario();
         Veterinario veterinario = Veterinario.builder()
@@ -54,18 +56,21 @@ public class VeterinarioServiceImpl implements VeterinarioService{
     }
 
     @Override
+    @Transactional(readOnly = true)
     public VeterinarioDto getVeterinarioById(Long id) {
         return translateDto(veterinarioRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Veterinario no encontrado")));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public boolean validateVeterinario(String username, Long id){
         Veterinario vet = veterinarioRepository.findByEmail(username).orElseThrow(() -> new EntityNotFoundException("Veterinario no encontrado"));
         return (Objects.equals(vet.getId(), id));
     }
 
     @Override
+    @Transactional
     public VeterinarioDto setTurno(Long id, LocalTime inicio, LocalTime fim, String username) {
         if(!validateVeterinario(username, id)){
             throw new IllegalArgumentException("Veterinario no valido");

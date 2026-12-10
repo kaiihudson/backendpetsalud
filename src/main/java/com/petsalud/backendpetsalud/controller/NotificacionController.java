@@ -1,6 +1,9 @@
 package com.petsalud.backendpetsalud.controller;
 
+import com.petsalud.backendpetsalud.dto.response.NotificacionDto;
+import com.petsalud.backendpetsalud.dto.request.NotificacionRequest;
 import com.petsalud.backendpetsalud.entity.Notificacion;
+import com.petsalud.backendpetsalud.hateoas.Hateoas;
 import com.petsalud.backendpetsalud.service.NotificacionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -9,9 +12,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/notificaciones")
@@ -24,6 +33,44 @@ public class NotificacionController {
         this.notificacionService = notificacionService;
     }
 
+    private NotificacionDto toDto(Notificacion notificacion) {
+        Long usuarioId = notificacion.getUsuario() != null ? notificacion.getUsuario().getId() : null;
+        return new NotificacionDto(
+                notificacion.getId(),
+                notificacion.getMensaje(),
+                notificacion.getTipo(),
+                notificacion.getFecha(),
+                notificacion.getLeida(),
+                usuarioId
+        );
+    }
+
+    private Link[] linksFor(NotificacionDto dto) {
+        Link self = linkTo(methodOn(NotificacionController.class).obtenerNotificacionPorId(dto.id())).withSelfRel();
+        if (dto.usuarioId() != null) {
+            return new Link[]{
+                    self,
+                    linkTo(methodOn(UsuarioController.class).obtenerUsuarioPorId(dto.usuarioId())).withRel("usuario")
+            };
+        }
+        return new Link[]{self};
+    }
+
+    private EntityModel<NotificacionDto> toModel(NotificacionDto dto) {
+        return Hateoas.model(dto, linksFor(dto));
+    }
+
+    private CollectionModel<EntityModel<NotificacionDto>> toCollection(List<NotificacionDto> dtos, Link selfLink) {
+        return Hateoas.collection(dtos, selfLink, this::linksFor);
+    }
+
+    private Notificacion toEntity(NotificacionRequest request) {
+        Notificacion notificacion = new Notificacion();
+        notificacion.setMensaje(request.mensaje());
+        notificacion.setTipo(request.tipo());
+        return notificacion;
+    }
+
     @PostMapping("/usuario/{usuarioId}")
     @Operation(
             operationId = "enviarNotificacion",
@@ -34,17 +81,17 @@ public class NotificacionController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Notification sent successfully",
-                    content = @Content(schema = @Schema(implementation = Notificacion.class))
+                    content = @Content(schema = @Schema(implementation = NotificacionDto.class))
             ),
             @ApiResponse(
                     responseCode = "400",
                     description = "Bad request: user not found"
             )
     })
-    public ResponseEntity<Notificacion> enviarNotificacion(@PathVariable Long usuarioId, @RequestBody Notificacion notificacion) {
+    public ResponseEntity<EntityModel<NotificacionDto>> enviarNotificacion(@PathVariable Long usuarioId, @RequestBody NotificacionRequest request) {
         try {
-            Notificacion nuevaNotificacion = notificacionService.enviarNotificacion(usuarioId, notificacion);
-            return ResponseEntity.ok(nuevaNotificacion);
+            Notificacion nuevaNotificacion = notificacionService.enviarNotificacion(usuarioId, toEntity(request));
+            return ResponseEntity.ok(toModel(toDto(nuevaNotificacion)));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         }
@@ -60,15 +107,17 @@ public class NotificacionController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Notification found",
-                    content = @Content(schema = @Schema(implementation = Notificacion.class))
+                    content = @Content(schema = @Schema(implementation = NotificacionDto.class))
             ),
             @ApiResponse(
                     responseCode = "404",
                     description = "Notification not found"
             )
     })
-    public ResponseEntity<Notificacion> obtenerNotificacionPorId(@PathVariable Long id) {
+    public ResponseEntity<EntityModel<NotificacionDto>> obtenerNotificacionPorId(@PathVariable Long id) {
         return notificacionService.obtenerNotificacionPorId(id)
+                .map(this::toDto)
+                .map(this::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -82,11 +131,15 @@ public class NotificacionController {
     @ApiResponse(
             responseCode = "200",
             description = "Notifications retrieved successfully",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = Notificacion.class)))
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = NotificacionDto.class)))
     )
-    public ResponseEntity<List<Notificacion>> listarNotificacionesPorUsuario(@PathVariable Long usuarioId) {
-        List<Notificacion> notificaciones = notificacionService.listarNotificacionesPorUsuario(usuarioId);
-        return ResponseEntity.ok(notificaciones);
+    public ResponseEntity<CollectionModel<EntityModel<NotificacionDto>>> listarNotificacionesPorUsuario(@PathVariable Long usuarioId) {
+        List<NotificacionDto> notificaciones = notificacionService.listarNotificacionesPorUsuario(usuarioId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+        Link self = linkTo(methodOn(NotificacionController.class).listarNotificacionesPorUsuario(usuarioId)).withSelfRel();
+        return ResponseEntity.ok(toCollection(notificaciones, self));
     }
 
     @GetMapping("/usuario/{usuarioId}/no-leidas")
@@ -98,11 +151,15 @@ public class NotificacionController {
     @ApiResponse(
             responseCode = "200",
             description = "Unread notifications retrieved successfully",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = Notificacion.class)))
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = NotificacionDto.class)))
     )
-    public ResponseEntity<List<Notificacion>> listarNotificacionesNoLeidas(@PathVariable Long usuarioId) {
-        List<Notificacion> notificaciones = notificacionService.listarNotificacionesNoLeidas(usuarioId);
-        return ResponseEntity.ok(notificaciones);
+    public ResponseEntity<CollectionModel<EntityModel<NotificacionDto>>> listarNotificacionesNoLeidas(@PathVariable Long usuarioId) {
+        List<NotificacionDto> notificaciones = notificacionService.listarNotificacionesNoLeidas(usuarioId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+        Link self = linkTo(methodOn(NotificacionController.class).listarNotificacionesNoLeidas(usuarioId)).withSelfRel();
+        return ResponseEntity.ok(toCollection(notificaciones, self));
     }
 
     @PutMapping("/{id}/leida")

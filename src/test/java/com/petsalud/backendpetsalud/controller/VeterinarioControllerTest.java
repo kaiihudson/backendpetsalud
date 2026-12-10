@@ -1,8 +1,8 @@
 package com.petsalud.backendpetsalud.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.petsalud.backendpetsalud.dto.TurnoRequest;
-import com.petsalud.backendpetsalud.dto.VeterinarioDto;
+import com.petsalud.backendpetsalud.dto.request.TurnoRequest;
+import com.petsalud.backendpetsalud.dto.response.VeterinarioDto;
 import com.petsalud.backendpetsalud.security.JwtUtils;
 import com.petsalud.backendpetsalud.security.SecurityConfig;
 import com.petsalud.backendpetsalud.service.VeterinarioService;

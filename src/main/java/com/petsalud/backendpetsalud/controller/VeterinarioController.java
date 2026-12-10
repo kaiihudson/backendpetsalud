@@ -1,7 +1,8 @@
 package com.petsalud.backendpetsalud.controller;
 
-import com.petsalud.backendpetsalud.dto.TurnoRequest;
-import com.petsalud.backendpetsalud.dto.VeterinarioDto;
+import com.petsalud.backendpetsalud.dto.request.TurnoRequest;
+import com.petsalud.backendpetsalud.dto.response.VeterinarioDto;
+import com.petsalud.backendpetsalud.hateoas.Hateoas;
 import com.petsalud.backendpetsalud.service.VeterinarioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -9,6 +10,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,6 +21,9 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
+
 @RestController
 @RequestMapping("/api/veterinario")
 @SecurityRequirement(name = "Bearer Authentication")
@@ -26,6 +32,11 @@ public class VeterinarioController {
 
     public VeterinarioController(VeterinarioService veterinarioService) {
         this.veterinarioService = veterinarioService;
+    }
+
+    private EntityModel<VeterinarioDto> toModel(VeterinarioDto dto) {
+        Link self = linkTo(methodOn(VeterinarioController.class).getVeterinario(dto.id())).withSelfRel();
+        return Hateoas.model(dto, self);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'VETERINARIO')")
@@ -47,7 +58,8 @@ public class VeterinarioController {
     )
     public ResponseEntity<?> getVeterinario(@PathVariable Long id) {
         try {
-            return ResponseEntity.ok(veterinarioService.getVeterinarioById(id));
+            VeterinarioDto veterinario = veterinarioService.getVeterinarioById(id);
+            return ResponseEntity.ok(toModel(veterinario));
         } catch (EntityNotFoundException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -75,7 +87,8 @@ public class VeterinarioController {
         try {
             LocalTime inicio = LocalTime.parse(turno.inicioTurno());
             LocalTime fim = LocalTime.parse(turno.fimTurno());
-            return ResponseEntity.ok(veterinarioService.setTurno(id, inicio, fim, username));
+            VeterinarioDto veterinario = veterinarioService.setTurno(id, inicio, fim, username);
+            return ResponseEntity.ok(toModel(veterinario));
         } catch (DateTimeParseException | IllegalArgumentException | EntityNotFoundException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         }

@@ -1,9 +1,9 @@
 package com.petsalud.backendpetsalud.service;
 
-import com.petsalud.backendpetsalud.dto.MascotaDTO;
-import com.petsalud.backendpetsalud.dto.ProductoDTO;
-import com.petsalud.backendpetsalud.dto.UsuarioDTO;
-import com.petsalud.backendpetsalud.dto.VentaDTO;
+import com.petsalud.backendpetsalud.dto.response.MascotaDto;
+import com.petsalud.backendpetsalud.dto.response.ProductoDto;
+import com.petsalud.backendpetsalud.dto.response.UsuarioDto;
+import com.petsalud.backendpetsalud.dto.response.VentaDto;
 import com.petsalud.backendpetsalud.entity.Mascota;
 import com.petsalud.backendpetsalud.entity.Producto;
 import com.petsalud.backendpetsalud.entity.Usuario;
@@ -38,51 +38,54 @@ public class VentaServiceImpl implements VentaService {
         this.clock = clock;
     }
 
-    private VentaDTO translateVentaDTO(Venta venta){
+    private VentaDto translateVentaDto(Venta venta){
         Usuario usuario = venta.getUsuario();
         List<Mascota> mascotas = venta.getUsuario().getMascotas();
-        List<MascotaDTO>  mascotasDTO = mascotas
+        List<MascotaDto>  mascotasDto = mascotas
                 .stream()
-                .map(mascota -> new MascotaDTO(
+                .map(mascota -> new MascotaDto(
                         mascota.getId(),
                         mascota.getNombre(),
                         mascota.getEspecie(),
                         mascota.getRaza(),
-                        mascota.getSexo()
+                        mascota.getFechaNacimiento(),
+                        mascota.getSexo(),
+                        usuario.getId()
                 ))
                 .toList();
         List<Producto> productos = venta.getProductos();
-        List<ProductoDTO> productoDTOS = productos
+        List<ProductoDto> productosDto = productos
                 .stream()
-                .map(producto -> new ProductoDTO(
+                .map(producto -> new ProductoDto(
                         producto.getId(),
                         producto.getNombre(),
                         producto.getDescripcion(),
                         producto.getPrecio(),
                         producto.getStock(),
-                        producto.getCategoria().toString()
+                        producto.getCategoria().toString(),
+                        producto.getProveedor() != null ? producto.getProveedor().getId() : null
                 ))
                 .toList();
-        return new VentaDTO(
+        return new VentaDto(
                 venta.getId(),
                 venta.getFecha(),
                 venta.getTotal(),
-                new UsuarioDTO(
+                new UsuarioDto(
                         usuario.getId(),
                         usuario.getEmail(),
                         usuario.getNombre(),
                         usuario.getApellido(),
                         usuario.getTelefono(),
                         usuario.getDireccion(),
-                        mascotasDTO
+                        mascotasDto
                 ),
-                productoDTOS
+                productosDto
         );
     }
 
     @Override
     @Transactional
-    public VentaDTO realizarVenta(Long usuarioId, List<Long> productosIds) {
+    public VentaDto realizarVenta(Long usuarioId, List<Long> productosIds) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
 
@@ -112,34 +115,37 @@ public class VentaServiceImpl implements VentaService {
                 .build();
 
         Venta ventaRealizada = ventaRepository.save(venta);
-        return translateVentaDTO(ventaRealizada);
+        return translateVentaDto(ventaRealizada);
     }
 
     @Override
-    public Optional<VentaDTO> obtenerVentaPorId(Long id) {
+    @Transactional(readOnly = true)
+    public Optional<VentaDto> obtenerVentaPorId(Long id) {
         Optional<Venta> venta = ventaRepository.findById(id);
         if (venta.isPresent()) {
             Venta ventaFinal = venta.get();
-            return Optional.of(translateVentaDTO(ventaFinal));
+            return Optional.of(translateVentaDto(ventaFinal));
         } else {
             return Optional.empty();
         }
     }
 
     @Override
-    public List<VentaDTO> listarVentasPorUsuario(Long usuarioId) {
+    @Transactional(readOnly = true)
+    public List<VentaDto> listarVentasPorUsuario(Long usuarioId) {
         List<Venta> ventas = ventaRepository.findByUsuarioId(usuarioId);
         return ventas
                 .stream()
-                .map(this::translateVentaDTO)
+                .map(this::translateVentaDto)
                 .toList();
     }
 
     @Override
-    public List<VentaDTO> listarTodasLasVentas() {
+    @Transactional(readOnly = true)
+    public List<VentaDto> listarTodasLasVentas() {
         return ventaRepository.findAll()
                 .stream()
-                .map(this::translateVentaDTO)
+                .map(this::translateVentaDto)
                 .toList();
     }
 }

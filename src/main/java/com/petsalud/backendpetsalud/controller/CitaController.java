@@ -1,7 +1,8 @@
 package com.petsalud.backendpetsalud.controller;
 
-import com.petsalud.backendpetsalud.dto.CitaDto;
+import com.petsalud.backendpetsalud.dto.response.CitaDto;
 import com.petsalud.backendpetsalud.entity.Cita;
+import com.petsalud.backendpetsalud.hateoas.Hateoas;
 import com.petsalud.backendpetsalud.service.CitaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -12,6 +13,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,6 +26,9 @@ import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.List;
 
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
+
 @RestController
 @RequestMapping("/api/citas")
 @SecurityRequirement(name = "Bearer Authentication")
@@ -30,15 +37,43 @@ public class CitaController {
     @Autowired
     private CitaService citaService;
 
-    private CitaDto translateToDTO(Cita cita) {
+    private CitaDto translateToDto(Cita cita) {
+        Long mascotaId = cita.getMascota() != null ? cita.getMascota().getId() : null;
+        Long veterinarioId = cita.getVeterinario() != null ? cita.getVeterinario().getId() : null;
+        String nombreMascota = cita.getMascota() != null ? cita.getMascota().getNombre() : null;
+        String nombreVeterinario = cita.getVeterinario() != null ? cita.getVeterinario().getNombre() : null;
+        String fechaHora = cita.getFechaHora() != null ? cita.getFechaHora().toString() : null;
+        String estado = cita.getEstado() != null ? cita.getEstado().name() : null;
         return new CitaDto(
                 cita.getId(),
-                cita.getFechaHora().toString(),
-                cita.getEstado().name(),
+                fechaHora,
+                estado,
                 cita.getMotivo(),
-                cita.getMascota().getNombre(),
-                cita.getVeterinario().getNombre()
+                mascotaId,
+                veterinarioId,
+                nombreMascota,
+                nombreVeterinario
         );
+    }
+
+    private Link[] linksFor(CitaDto dto) {
+        Link self = linkTo(methodOn(CitaController.class).obtenerCitaPorId(dto.id())).withSelfRel();
+        if (dto.mascotaId() != null && dto.veterinarioId() != null) {
+            return new Link[]{
+                    self,
+                    linkTo(methodOn(MascotaController.class).obtenerMascotaPorId(dto.mascotaId())).withRel("mascota"),
+                    linkTo(methodOn(VeterinarioController.class).getVeterinario(dto.veterinarioId())).withRel("veterinario")
+            };
+        }
+        return new Link[]{self};
+    }
+
+    private EntityModel<CitaDto> toModel(CitaDto dto) {
+        return Hateoas.model(dto, linksFor(dto));
+    }
+
+    private CollectionModel<EntityModel<CitaDto>> toCollection(List<CitaDto> dtos, Link selfLink) {
+        return Hateoas.collection(dtos, selfLink, this::linksFor);
     }
 
     // Intentionally no @PreAuthorize: any authenticated user may schedule an appointment.
@@ -70,7 +105,7 @@ public class CitaController {
         try {
             LocalDateTime fechaHoraParsed = LocalDateTime.parse(fechaHora);
             Cita nuevaCita = citaService.agendarCita(mascotaId, veterinarioId, fechaHoraParsed, motivo, username);
-            return ResponseEntity.ok(translateToDTO(nuevaCita));
+            return ResponseEntity.ok(toModel(translateToDto(nuevaCita)));
         } catch (DateTimeParseException | IllegalArgumentException | EntityNotFoundException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         }
@@ -93,9 +128,10 @@ public class CitaController {
                     description = "Appointment not found"
             )
     })
-    public ResponseEntity<CitaDto> obtenerCitaPorId(@PathVariable Long id) {
+    public ResponseEntity<EntityModel<CitaDto>> obtenerCitaPorId(@PathVariable Long id) {
         return citaService.obtenerCitaPorId(id)
-                .map(this::translateToDTO)
+                .map(this::translateToDto)
+                .map(this::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -118,10 +154,10 @@ public class CitaController {
                     description = "Bad request: invalid status or appointment not found"
             )
     })
-    public ResponseEntity<CitaDto> actualizarEstadoCita(@PathVariable Long id, @RequestParam String estado) {
+    public ResponseEntity<EntityModel<CitaDto>> actualizarEstadoCita(@PathVariable Long id, @RequestParam String estado) {
         try {
             Cita citaActualizada = citaService.actualizarEstadoCita(id, estado);
-            return ResponseEntity.ok(translateToDTO(citaActualizada));
+            return ResponseEntity.ok(toModel(translateToDto(citaActualizada)));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         }
@@ -163,11 +199,15 @@ public class CitaController {
     @ApiResponse(
             responseCode = "200",
             description = "Appointments retrieved successfully",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = Cita.class)))
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CitaDto.class)))
     )
-    public ResponseEntity<List<Cita>> listarCitasPorMascota(@PathVariable Long mascotaId) {
-        List<Cita> citas = citaService.listarCitasPorMascota(mascotaId);
-        return ResponseEntity.ok(citas);
+    public ResponseEntity<CollectionModel<EntityModel<CitaDto>>> listarCitasPorMascota(@PathVariable Long mascotaId) {
+        List<CitaDto> citas = citaService.listarCitasPorMascota(mascotaId)
+                .stream()
+                .map(this::translateToDto)
+                .toList();
+        Link self = linkTo(methodOn(CitaController.class).listarCitasPorMascota(mascotaId)).withSelfRel();
+        return ResponseEntity.ok(toCollection(citas, self));
     }
 
     @GetMapping("/veterinario/{veterinarioId}")
@@ -179,11 +219,15 @@ public class CitaController {
     @ApiResponse(
             responseCode = "200",
             description = "Appointments retrieved successfully",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = Cita.class)))
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CitaDto.class)))
     )
-    public ResponseEntity<List<Cita>> listarCitasPorVeterinario(@PathVariable Long veterinarioId) {
-        List<Cita> citas = citaService.listarCitasPorVeterinario(veterinarioId);
-        return ResponseEntity.ok(citas);
+    public ResponseEntity<CollectionModel<EntityModel<CitaDto>>> listarCitasPorVeterinario(@PathVariable Long veterinarioId) {
+        List<CitaDto> citas = citaService.listarCitasPorVeterinario(veterinarioId)
+                .stream()
+                .map(this::translateToDto)
+                .toList();
+        Link self = linkTo(methodOn(CitaController.class).listarCitasPorVeterinario(veterinarioId)).withSelfRel();
+        return ResponseEntity.ok(toCollection(citas, self));
     }
 
     @GetMapping("/entre-fechas")
@@ -196,7 +240,7 @@ public class CitaController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Appointments retrieved successfully",
-                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = Cita.class)))
+                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = CitaDto.class)))
             ),
             @ApiResponse(
                     responseCode = "400",
@@ -212,8 +256,12 @@ public class CitaController {
             if (inicioParsed.equals(finParsed) || inicioParsed.isAfter(finParsed)) {
                 throw new IllegalArgumentException("El rango entregado no es valido");
             }
-            List<Cita> citas = citaService.listarCitasEntreFechas(inicioParsed, finParsed);
-            return ResponseEntity.ok(citas);
+            List<CitaDto> citas = citaService.listarCitasEntreFechas(inicioParsed, finParsed)
+                    .stream()
+                    .map(this::translateToDto)
+                    .toList();
+            Link self = linkTo(methodOn(CitaController.class).listarCitasEntreFechas(inicio, fin)).withSelfRel();
+            return ResponseEntity.ok(toCollection(citas, self));
         } catch (DateTimeParseException | IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Collections.singletonList(ex.getMessage()));
         }

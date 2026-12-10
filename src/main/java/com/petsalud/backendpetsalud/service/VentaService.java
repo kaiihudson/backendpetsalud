@@ -1,13 +1,13 @@
 package com.petsalud.backendpetsalud.service;
 
-import com.petsalud.backendpetsalud.dto.VentaDTO;
+import com.petsalud.backendpetsalud.dto.response.VentaDto;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface VentaService {
-    VentaDTO realizarVenta(Long usuarioId, List<Long> productosIds);
-    Optional<VentaDTO> obtenerVentaPorId(Long id);
-    List<VentaDTO> listarVentasPorUsuario(Long usuarioId);
-    List<VentaDTO> listarTodasLasVentas();
+    VentaDto realizarVenta(Long usuarioId, List<Long> productosIds);
+    Optional<VentaDto> obtenerVentaPorId(Long id);
+    List<VentaDto> listarVentasPorUsuario(Long usuarioId);
+    List<VentaDto> listarTodasLasVentas();
 }

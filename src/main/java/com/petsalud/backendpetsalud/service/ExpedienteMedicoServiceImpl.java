@@ -7,6 +7,7 @@ import com.petsalud.backendpetsalud.repository.ExpedienteMedicoRepository;
 import com.petsalud.backendpetsalud.repository.MascotaRepository;
 import com.petsalud.backendpetsalud.repository.VeterinarioRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -32,6 +33,7 @@ public class ExpedienteMedicoServiceImpl implements ExpedienteMedicoService {
     }
 
     @Override
+    @Transactional
     public ExpedienteMedico agregarRegistro(Long mascotaId, Long veterinarioId, ExpedienteMedico registro) {
         Mascota mascota = mascotaRepository.findById(mascotaId)
                 .orElseThrow(() -> new IllegalArgumentException("Mascota no encontrada"));
@@ -47,16 +49,19 @@ public class ExpedienteMedicoServiceImpl implements ExpedienteMedicoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<ExpedienteMedico> obtenerRegistroPorId(Long id) {
         return expedienteMedicoRepository.findById(id);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ExpedienteMedico> listarRegistrosPorMascota(Long mascotaId) {
         return expedienteMedicoRepository.findByMascotaId(mascotaId);
     }
 
     @Override
+    @Transactional
     public void eliminarRegistro(Long id) {
         expedienteMedicoRepository.deleteById(id);
     }

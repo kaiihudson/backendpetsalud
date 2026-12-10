@@ -1,6 +1,6 @@
 package com.petsalud.backendpetsalud.service;
 
-import com.petsalud.backendpetsalud.dto.VentaDTO;
+import com.petsalud.backendpetsalud.dto.response.VentaDto;
 import com.petsalud.backendpetsalud.entity.*;
 import com.petsalud.backendpetsalud.repository.ProductoRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
@@ -80,7 +80,7 @@ public class SaleServiceTest {
         when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         //act
-        VentaDTO newVenta = ventaService.realizarVenta(1L, Collections.singletonList(producto.getId()));
+        VentaDto newVenta = ventaService.realizarVenta(1L, Collections.singletonList(producto.getId()));
 
         //assert
         assertNotNull(newVenta.usuario().id());
@@ -204,7 +204,7 @@ public class SaleServiceTest {
         when(usuarioRepository.findById(any())).thenReturn(Optional.of(usuario));
         when(ventaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         // act
-        VentaDTO venta = ventaService.realizarVenta(1L, Arrays.asList(producto1.getId(), producto2.getId()));
+        VentaDto venta = ventaService.realizarVenta(1L, Arrays.asList(producto1.getId(), producto2.getId()));
         // assert
         assertEquals(BigDecimal.valueOf(300L), venta.total(), "El total debe corresponder a la suma de ambos productos");
     }
@@ -234,7 +234,7 @@ public class SaleServiceTest {
                 .productos(Collections.singletonList(producto1))
                 .build();
         when(ventaRepository.findById(1L)).thenReturn(Optional.of(venta1));
-        Optional<VentaDTO> venta = ventaService.obtenerVentaPorId(1L);
+        Optional<VentaDto> venta = ventaService.obtenerVentaPorId(1L);
         assertNotNull(venta);
         venta.ifPresent(lambdaVenta -> {
             assertEquals(lambdaVenta.id(), venta1.getId());
@@ -246,7 +246,7 @@ public class SaleServiceTest {
     @Test
     public void getSale_withSpecificId_noSaleFound(){
         when(ventaRepository.findById(1L)).thenReturn(Optional.empty());
-        Optional<VentaDTO> venta = ventaService.obtenerVentaPorId(1L);
+        Optional<VentaDto> venta = ventaService.obtenerVentaPorId(1L);
         assertTrue(venta.isEmpty());
     }
     // get sale with valid id
@@ -278,7 +278,7 @@ public class SaleServiceTest {
                 .build();
         when(ventaRepository.findAll()).thenReturn(Collections.singletonList(venta));
         //Ac
-        List<VentaDTO> ventas = ventaService.listarTodasLasVentas();
+        List<VentaDto> ventas = ventaService.listarTodasLasVentas();
         //As
         assertEquals(1, ventas.size());
     }
@@ -322,7 +322,7 @@ public class SaleServiceTest {
         ventaRepository.save(venta2);
         when(ventaRepository.findByUsuarioId(any())).thenReturn(List.of(venta1));
         //Ac
-        List<VentaDTO> ventas = ventaService.listarVentasPorUsuario(1L);
+        List<VentaDto> ventas = ventaService.listarVentasPorUsuario(1L);
         //As
         assertEquals(1, ventas.size());
     }
@@ -330,7 +330,7 @@ public class SaleServiceTest {
     @Test
     public void getSales_withSpecificUser_noSaleFound(){
         when(ventaRepository.findByUsuarioId(any())).thenReturn(List.of());
-        List<VentaDTO> ventas = ventaService.listarVentasPorUsuario(1L);
+        List<VentaDto> ventas = ventaService.listarVentasPorUsuario(1L);
         assertEquals(0, ventas.size());
     }
     // create sale with empty product list -> total 0, empty products
@@ -346,7 +346,7 @@ public class SaleServiceTest {
         when(productoRepository.findAllById(any())).thenReturn(List.of());
         when(ventaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        VentaDTO venta = ventaService.realizarVenta(1L, List.of());
+        VentaDto venta = ventaService.realizarVenta(1L, List.of());
 
         assertEquals(BigDecimal.ZERO, venta.total());
         assertTrue(venta.productos().isEmpty());

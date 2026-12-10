@@ -1,7 +1,7 @@
 package com.petsalud.backendpetsalud.controller;
 
-import com.petsalud.backendpetsalud.dto.AuthRequest;
-import com.petsalud.backendpetsalud.dto.JwtResponse;
+import com.petsalud.backendpetsalud.dto.request.AuthRequest;
+import com.petsalud.backendpetsalud.dto.response.JwtResponse;
 import com.petsalud.backendpetsalud.security.JwtUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;

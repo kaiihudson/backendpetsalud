@@ -1,6 +1,9 @@
 package com.petsalud.backendpetsalud.controller;
 
+import com.petsalud.backendpetsalud.dto.response.RecompensaDto;
+import com.petsalud.backendpetsalud.dto.request.RecompensaRequest;
 import com.petsalud.backendpetsalud.entity.Recompensa;
+import com.petsalud.backendpetsalud.hateoas.Hateoas;
 import com.petsalud.backendpetsalud.service.RecompensaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -9,10 +12,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/recompensas")
@@ -23,6 +32,43 @@ public class RecompensaController {
 
     public RecompensaController(RecompensaService recompensaService) {
         this.recompensaService = recompensaService;
+    }
+
+    private RecompensaDto toDto(Recompensa recompensa) {
+        Long usuarioId = recompensa.getUsuario() != null ? recompensa.getUsuario().getId() : null;
+        return new RecompensaDto(
+                recompensa.getId(),
+                recompensa.getPuntos(),
+                recompensa.getDescripcion(),
+                recompensa.getFecha(),
+                usuarioId
+        );
+    }
+
+    private Link[] linksFor(RecompensaDto dto) {
+        Link self = linkTo(methodOn(RecompensaController.class).obtenerRecompensaPorId(dto.id())).withSelfRel();
+        if (dto.usuarioId() != null) {
+            return new Link[]{
+                    self,
+                    linkTo(methodOn(UsuarioController.class).obtenerUsuarioPorId(dto.usuarioId())).withRel("usuario")
+            };
+        }
+        return new Link[]{self};
+    }
+
+    private EntityModel<RecompensaDto> toModel(RecompensaDto dto) {
+        return Hateoas.model(dto, linksFor(dto));
+    }
+
+    private CollectionModel<EntityModel<RecompensaDto>> toCollection(List<RecompensaDto> dtos, Link selfLink) {
+        return Hateoas.collection(dtos, selfLink, this::linksFor);
+    }
+
+    private Recompensa toEntity(RecompensaRequest request) {
+        Recompensa recompensa = new Recompensa();
+        recompensa.setPuntos(request.puntos());
+        recompensa.setDescripcion(request.descripcion());
+        return recompensa;
     }
 
     @PreAuthorize("hasAnyRole('ADMIN','VETERINARIO')")
@@ -36,17 +82,17 @@ public class RecompensaController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Reward added successfully",
-                    content = @Content(schema = @Schema(implementation = Recompensa.class))
+                    content = @Content(schema = @Schema(implementation = RecompensaDto.class))
             ),
             @ApiResponse(
                     responseCode = "400",
                     description = "Bad request: user not found"
             )
     })
-    public ResponseEntity<Recompensa> agregarRecompensa(@PathVariable Long usuarioId, @RequestBody Recompensa recompensa) {
+    public ResponseEntity<EntityModel<RecompensaDto>> agregarRecompensa(@PathVariable Long usuarioId, @RequestBody RecompensaRequest request) {
         try {
-            Recompensa nuevaRecompensa = recompensaService.agregarRecompensa(usuarioId, recompensa);
-            return ResponseEntity.ok(nuevaRecompensa);
+            Recompensa nuevaRecompensa = recompensaService.agregarRecompensa(usuarioId, toEntity(request));
+            return ResponseEntity.ok(toModel(toDto(nuevaRecompensa)));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         }
@@ -62,15 +108,17 @@ public class RecompensaController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Reward found",
-                    content = @Content(schema = @Schema(implementation = Recompensa.class))
+                    content = @Content(schema = @Schema(implementation = RecompensaDto.class))
             ),
             @ApiResponse(
                     responseCode = "404",
                     description = "Reward not found"
             )
     })
-    public ResponseEntity<Recompensa> obtenerRecompensaPorId(@PathVariable Long id) {
+    public ResponseEntity<EntityModel<RecompensaDto>> obtenerRecompensaPorId(@PathVariable Long id) {
         return recompensaService.obtenerRecompensaPorId(id)
+                .map(this::toDto)
+                .map(this::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -84,11 +132,15 @@ public class RecompensaController {
     @ApiResponse(
             responseCode = "200",
             description = "Rewards retrieved successfully",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = Recompensa.class)))
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = RecompensaDto.class)))
     )
-    public ResponseEntity<List<Recompensa>> listarRecompensasPorUsuario(@PathVariable Long usuarioId) {
-        List<Recompensa> recompensas = recompensaService.listarRecompensasPorUsuario(usuarioId);
-        return ResponseEntity.ok(recompensas);
+    public ResponseEntity<CollectionModel<EntityModel<RecompensaDto>>> listarRecompensasPorUsuario(@PathVariable Long usuarioId) {
+        List<RecompensaDto> recompensas = recompensaService.listarRecompensasPorUsuario(usuarioId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+        Link self = linkTo(methodOn(RecompensaController.class).listarRecompensasPorUsuario(usuarioId)).withSelfRel();
+        return ResponseEntity.ok(toCollection(recompensas, self));
     }
 
     @PreAuthorize("hasAnyRole('ADMIN','VETERINARIO')")

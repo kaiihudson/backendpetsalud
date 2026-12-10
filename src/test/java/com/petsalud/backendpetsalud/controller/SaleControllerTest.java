@@ -1,9 +1,9 @@
 package com.petsalud.backendpetsalud.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.petsalud.backendpetsalud.dto.ProductoDTO;
-import com.petsalud.backendpetsalud.dto.UsuarioDTO;
-import com.petsalud.backendpetsalud.dto.VentaDTO;
+import com.petsalud.backendpetsalud.dto.response.ProductoDto;
+import com.petsalud.backendpetsalud.dto.response.UsuarioDto;
+import com.petsalud.backendpetsalud.dto.response.VentaDto;
 
 import com.petsalud.backendpetsalud.security.JwtUtils;
 import com.petsalud.backendpetsalud.security.SecurityConfig;
@@ -56,7 +56,7 @@ public class SaleControllerTest {
     @WithMockUser(username = "admin", roles = "ADMIN")
     public void makeSale_returnOKSale() throws Exception{
 
-        UsuarioDTO usuario = new UsuarioDTO(
+        UsuarioDto usuario = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -65,26 +65,28 @@ public class SaleControllerTest {
                 "someAdress",
                 new ArrayList<>()
         );
-        ProductoDTO producto1 = new ProductoDTO(
+        ProductoDto producto1 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
-        ProductoDTO producto2 = new ProductoDTO(
+        ProductoDto producto2 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
         Long usuarioId= 1L;
         List<Long> productosId = List.of(1L, 2L);
 
-        VentaDTO ventaEsperada = new VentaDTO(
+        VentaDto ventaEsperada = new VentaDto(
                 1L,
                 LocalDateTime.now(),
                 BigDecimal.valueOf(200L),
@@ -131,7 +133,7 @@ public class SaleControllerTest {
     @WithMockUser(username = "admin", roles = "ADMIN")
     public void getSale_returnOKSale() throws Exception{
 
-        UsuarioDTO usuario = new UsuarioDTO(
+        UsuarioDto usuario = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -140,24 +142,26 @@ public class SaleControllerTest {
                 "someAdress",
                 new ArrayList<>()
         );
-        ProductoDTO producto1 = new ProductoDTO(
+        ProductoDto producto1 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
-        ProductoDTO producto2 = new ProductoDTO(
+        ProductoDto producto2 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
 
-        VentaDTO ventaEsperada = new VentaDTO(
+        VentaDto ventaEsperada = new VentaDto(
                 1L,
                 LocalDateTime.now(),
                 BigDecimal.valueOf(200L),
@@ -233,7 +237,7 @@ public class SaleControllerTest {
     @WithMockUser(username = "admin", roles = "ADMIN")
     public void getSale_forClient_returnUserSales() throws Exception{
 
-        UsuarioDTO usuario = new UsuarioDTO(
+        UsuarioDto usuario = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -242,25 +246,27 @@ public class SaleControllerTest {
                 "someAdress",
                 new ArrayList<>()
         );
-        ProductoDTO producto1 = new ProductoDTO(
+        ProductoDto producto1 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
-        ProductoDTO producto2 = new ProductoDTO(
+        ProductoDto producto2 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
         Long usuarioId= 1L;
 
-        VentaDTO ventaEsperada = new VentaDTO(
+        VentaDto ventaEsperada = new VentaDto(
                 1L,
                 LocalDateTime.now(),
                 BigDecimal.valueOf(200L),
@@ -298,7 +304,7 @@ public class SaleControllerTest {
     @WithMockUser(username = "admin", roles = "ADMIN")
     public void getSales_returnOKSale() throws Exception{
 
-        UsuarioDTO usuario = new UsuarioDTO(
+        UsuarioDto usuario = new UsuarioDto(
                 1L,
                 "someEmail",
                 "someName",
@@ -307,24 +313,26 @@ public class SaleControllerTest {
                 "someAdress",
                 new ArrayList<>()
         );
-        ProductoDTO producto1 = new ProductoDTO(
+        ProductoDto producto1 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
-        ProductoDTO producto2 = new ProductoDTO(
+        ProductoDto producto2 = new ProductoDto(
                 1L,
                 "someName",
                 "someDesc",
                 BigDecimal.valueOf(100),
                 1,
-                "SomeCat"
+                "SomeCat",
+                null
         );
 
-        VentaDTO ventaEsperada = new VentaDTO(
+        VentaDto ventaEsperada = new VentaDto(
                 1L,
                 LocalDateTime.now(),
                 BigDecimal.valueOf(200L),

@@ -1,9 +1,10 @@
 package com.petsalud.backendpetsalud.controller;
 
-import com.petsalud.backendpetsalud.dto.UsuarioDTO;
-import com.petsalud.backendpetsalud.dto.UsuarioRequest;
+import com.petsalud.backendpetsalud.dto.response.UsuarioDto;
+import com.petsalud.backendpetsalud.dto.request.UsuarioRequest;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
+import com.petsalud.backendpetsalud.hateoas.Hateoas;
 import com.petsalud.backendpetsalud.service.UsuarioService;
 import com.petsalud.backendpetsalud.service.VeterinarioService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +14,9 @@ import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +28,8 @@ import java.util.List;
 
 import static java.time.LocalTime.MIDNIGHT;
 import static java.time.LocalTime.NOON;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -35,6 +41,22 @@ public class  UsuarioController {
     public UsuarioController(UsuarioService usuarioService, VeterinarioService veterinarioService) {
         this.usuarioService = usuarioService;
         this.veterinarioService = veterinarioService;
+    }
+
+    private Link[] linksFor(UsuarioDto dto) {
+        return new Link[]{
+                linkTo(methodOn(UsuarioController.class).obtenerUsuarioPorId(dto.id())).withSelfRel(),
+                linkTo(methodOn(MascotaController.class).listarMascotasPorPropietario(dto.id())).withRel("mascotas")
+        };
+    }
+
+    private EntityModel<UsuarioDto> toModel(UsuarioDto dto) {
+        return Hateoas.model(dto, linksFor(dto));
+    }
+
+    private CollectionModel<EntityModel<UsuarioDto>> toCollection(List<UsuarioDto> dtos) {
+        Link self = linkTo(methodOn(UsuarioController.class).listarUsuarios()).withSelfRel();
+        return Hateoas.collection(dtos, self, this::linksFor);
     }
 
     public Usuario translateRequest(UsuarioRequest usuario) {
@@ -133,15 +155,17 @@ public class  UsuarioController {
             @ApiResponse(
                     responseCode = "200",
                     description = "User found",
-                    content = @Content(schema = @Schema(implementation = UsuarioDTO.class))
+                    content = @Content(schema = @Schema(implementation = UsuarioDto.class))
             ),
             @ApiResponse(
                     responseCode = "404",
                     description = "User not found"
             )
     })
-    public ResponseEntity<UsuarioDTO> obtenerUsuarioPorId(@PathVariable Long id) {
+    public ResponseEntity<EntityModel<UsuarioDto>> obtenerUsuarioPorId(@PathVariable Long id) {
+        System.out.print("called!");
         return usuarioService.obtenerUsuarioPorId(id)
+                .map(this::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -158,17 +182,17 @@ public class  UsuarioController {
             @ApiResponse(
                     responseCode = "200",
                     description = "User updated successfully",
-                    content = @Content(schema = @Schema(implementation = UsuarioDTO.class))
+                    content = @Content(schema = @Schema(implementation = UsuarioDto.class))
             ),
             @ApiResponse(
                     responseCode = "400",
                     description = "Bad request: user not found or invalid role"
             )
     })
-    public ResponseEntity<UsuarioDTO> actualizarUsuario(@PathVariable Long id, @RequestBody UsuarioRequest usuario) {
+    public ResponseEntity<EntityModel<UsuarioDto>> actualizarUsuario(@PathVariable Long id, @RequestBody UsuarioRequest usuario) {
         try {
-            UsuarioDTO usuarioActualizado = usuarioService.actualizarUsuario(id, translateRequest(usuario));
-            return ResponseEntity.ok(usuarioActualizado);
+            UsuarioDto usuarioActualizado = usuarioService.actualizarUsuario(id, translateRequest(usuario));
+            return ResponseEntity.ok(toModel(usuarioActualizado));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         }
@@ -202,10 +226,10 @@ public class  UsuarioController {
     @ApiResponse(
             responseCode = "200",
             description = "Users retrieved successfully",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = UsuarioDTO.class)))
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = UsuarioDto.class)))
     )
-    public ResponseEntity<List<UsuarioDTO>> listarUsuarios() {
-        List<UsuarioDTO> usuarios = usuarioService.listarUsuarios();
-        return ResponseEntity.ok(usuarios);
+    public ResponseEntity<CollectionModel<EntityModel<UsuarioDto>>> listarUsuarios() {
+        List<UsuarioDto> usuarios = usuarioService.listarUsuarios();
+        return ResponseEntity.ok(toCollection(usuarios));
     }
 }

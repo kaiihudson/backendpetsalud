@@ -1,7 +1,7 @@
 package com.petsalud.backendpetsalud.service;
 
-import com.petsalud.backendpetsalud.dto.MascotaDTO;
-import com.petsalud.backendpetsalud.dto.UsuarioDTO;
+import com.petsalud.backendpetsalud.dto.response.MascotaDto;
+import com.petsalud.backendpetsalud.dto.response.UsuarioDto;
 import com.petsalud.backendpetsalud.entity.Mascota;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
@@ -18,30 +18,33 @@ public class UsuarioServiceImpl implements UsuarioService {
     @Autowired
     private UsuarioRepository usuarioRepository;
 
-    private UsuarioDTO translateUserDTO(Usuario usuario) {
+    private UsuarioDto translateUserDto(Usuario usuario) {
         List<Mascota> mascotas = usuario.getMascotas();
-        List<MascotaDTO> mascotaDTOS = mascotas
+        List<MascotaDto> mascotasDto = mascotas
                 .stream()
-                .map(mascota -> new MascotaDTO(
+                .map(mascota -> new MascotaDto(
                         mascota.getId(),
                         mascota.getNombre(),
                         mascota.getEspecie(),
                         mascota.getRaza(),
-                        mascota.getSexo()
+                        mascota.getFechaNacimiento(),
+                        mascota.getSexo(),
+                        usuario.getId()
                 ))
                 .toList();
-        return new UsuarioDTO(
+        return new UsuarioDto(
                 usuario.getId(),
                 usuario.getEmail(),
                 usuario.getNombre(),
                 usuario.getApellido(),
                 usuario.getTelefono(),
                 usuario.getDireccion(),
-                mascotaDTOS
+                mascotasDto
         );
     }
 
     @Override
+    @Transactional
     public Usuario registrarUsuario(Usuario usuario) {
         // Verificar si faltan datos
         if ( usuario.getEmail() == null
@@ -59,29 +62,32 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
-    public Optional<UsuarioDTO> obtenerUsuarioPorId(Long id) {
+    @Transactional(readOnly = true)
+    public Optional<UsuarioDto> obtenerUsuarioPorId(Long id) {
         Optional<Usuario> user =  usuarioRepository.findById(id);
         if (user.isPresent()) {
             Usuario usuario = user.get();
-            return Optional.of(translateUserDTO(usuario));
+            return Optional.of(translateUserDto(usuario));
         } else {
             return Optional.empty();
         }
     }
 
     @Override
-    public Optional<UsuarioDTO> obtenerUsuarioPorEmail(String email) {
+    @Transactional(readOnly = true)
+    public Optional<UsuarioDto> obtenerUsuarioPorEmail(String email) {
         Optional<Usuario> user =  usuarioRepository.findByEmail(email);
         if (user.isPresent()) {
             Usuario usuario = user.get();
-            return Optional.of(translateUserDTO(usuario));
+            return Optional.of(translateUserDto(usuario));
         } else {
             return Optional.empty();
         }
     }
 
     @Override
-    public UsuarioDTO actualizarUsuario(Long id, Usuario usuarioActualizado) {
+    @Transactional
+    public UsuarioDto actualizarUsuario(Long id, Usuario usuarioActualizado) {
         return usuarioRepository.findById(id).map(usuario -> {
             usuario.setNombre(usuarioActualizado.getNombre());
             usuario.setApellido(usuarioActualizado.getApellido());
@@ -89,25 +95,27 @@ public class UsuarioServiceImpl implements UsuarioService {
             usuario.setDireccion(usuarioActualizado.getDireccion());
             // No actualizar email ni password aquí por seguridad
             Usuario modifiedUser = usuarioRepository.save(usuario);
-            return translateUserDTO(modifiedUser);
+            return translateUserDto(modifiedUser);
         }).orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
     }
 
     @Override
+    @Transactional
     public void eliminarUsuario(Long id) {
         usuarioRepository.deleteById(id);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<UsuarioDTO> listarUsuarios() {
+    public List<UsuarioDto> listarUsuarios() {
         return usuarioRepository.findAll()
                 .stream()
-                .map(this::translateUserDTO)
+                .map(this::translateUserDto)
                 .toList();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public boolean checkForPet(String username, Long idMascota){
         boolean exists = false;
         Optional<Usuario> user = usuarioRepository.findByEmail(username);

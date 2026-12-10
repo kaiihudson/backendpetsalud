@@ -1,9 +1,8 @@
-package com.petsalud.backendpetsalud.dto;
+package com.petsalud.backendpetsalud.dto.request;
 
 import java.math.BigDecimal;
 
-public record ProductoDTO(
-        Long id,
+public record ProductoRequest(
         String nombre,
         String descripcion,
         BigDecimal precio,

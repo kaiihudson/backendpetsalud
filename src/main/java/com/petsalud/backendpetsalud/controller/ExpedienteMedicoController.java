@@ -1,6 +1,9 @@
 package com.petsalud.backendpetsalud.controller;
 
+import com.petsalud.backendpetsalud.dto.response.ExpedienteMedicoDto;
+import com.petsalud.backendpetsalud.dto.request.ExpedienteMedicoRequest;
 import com.petsalud.backendpetsalud.entity.ExpedienteMedico;
+import com.petsalud.backendpetsalud.hateoas.Hateoas;
 import com.petsalud.backendpetsalud.service.ExpedienteMedicoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -9,10 +12,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/expedientes")
@@ -23,6 +32,49 @@ public class ExpedienteMedicoController {
 
     public ExpedienteMedicoController(ExpedienteMedicoService expedienteMedicoService) {
         this.expedienteMedicoService = expedienteMedicoService;
+    }
+
+    private ExpedienteMedicoDto toDto(ExpedienteMedico registro) {
+        Long mascotaId = registro.getMascota() != null ? registro.getMascota().getId() : null;
+        Long veterinarioId = registro.getVeterinario() != null ? registro.getVeterinario().getId() : null;
+        return new ExpedienteMedicoDto(
+                registro.getId(),
+                registro.getFecha(),
+                registro.getDescripcion(),
+                registro.getDiagnostico(),
+                registro.getTratamiento(),
+                mascotaId,
+                veterinarioId
+        );
+    }
+
+    private Link[] linksFor(ExpedienteMedicoDto dto) {
+        Link self = linkTo(methodOn(ExpedienteMedicoController.class).obtenerRegistroPorId(dto.id())).withSelfRel();
+        if (dto.mascotaId() != null && dto.veterinarioId() != null) {
+            return new Link[]{
+                    self,
+                    linkTo(methodOn(MascotaController.class).obtenerMascotaPorId(dto.mascotaId())).withRel("mascota"),
+                    linkTo(methodOn(VeterinarioController.class).getVeterinario(dto.veterinarioId())).withRel("veterinario")
+            };
+        }
+        return new Link[]{self};
+    }
+
+    private EntityModel<ExpedienteMedicoDto> toModel(ExpedienteMedicoDto dto) {
+        return Hateoas.model(dto, linksFor(dto));
+    }
+
+    private CollectionModel<EntityModel<ExpedienteMedicoDto>> toCollection(List<ExpedienteMedicoDto> dtos, Long mascotaId) {
+        Link self = linkTo(methodOn(ExpedienteMedicoController.class).listarRegistrosPorMascota(mascotaId)).withSelfRel();
+        return Hateoas.collection(dtos, self, this::linksFor);
+    }
+
+    private ExpedienteMedico toEntity(ExpedienteMedicoRequest request) {
+        ExpedienteMedico registro = new ExpedienteMedico();
+        registro.setDescripcion(request.descripcion());
+        registro.setDiagnostico(request.diagnostico());
+        registro.setTratamiento(request.tratamiento());
+        return registro;
     }
 
     @PreAuthorize("hasAnyRole('ADMIN','VETERINARIO')")
@@ -36,20 +88,20 @@ public class ExpedienteMedicoController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Medical record created successfully",
-                    content = @Content(schema = @Schema(implementation = ExpedienteMedico.class))
+                    content = @Content(schema = @Schema(implementation = ExpedienteMedicoDto.class))
             ),
             @ApiResponse(
                     responseCode = "400",
                     description = "Bad request: pet or veterinarian not found"
             )
     })
-    public ResponseEntity<ExpedienteMedico> agregarRegistro(
+    public ResponseEntity<EntityModel<ExpedienteMedicoDto>> agregarRegistro(
             @RequestParam Long mascotaId,
             @RequestParam Long veterinarioId,
-            @RequestBody ExpedienteMedico registro) {
+            @RequestBody ExpedienteMedicoRequest request) {
         try {
-            ExpedienteMedico nuevoRegistro = expedienteMedicoService.agregarRegistro(mascotaId, veterinarioId, registro);
-            return ResponseEntity.ok(nuevoRegistro);
+            ExpedienteMedico nuevoRegistro = expedienteMedicoService.agregarRegistro(mascotaId, veterinarioId, toEntity(request));
+            return ResponseEntity.ok(toModel(toDto(nuevoRegistro)));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         }
@@ -66,15 +118,17 @@ public class ExpedienteMedicoController {
             @ApiResponse(
                     responseCode = "200",
                     description = "Medical record found",
-                    content = @Content(schema = @Schema(implementation = ExpedienteMedico.class))
+                    content = @Content(schema = @Schema(implementation = ExpedienteMedicoDto.class))
             ),
             @ApiResponse(
                     responseCode = "404",
                     description = "Medical record not found"
             )
     })
-    public ResponseEntity<ExpedienteMedico> obtenerRegistroPorId(@PathVariable Long id) {
+    public ResponseEntity<EntityModel<ExpedienteMedicoDto>> obtenerRegistroPorId(@PathVariable Long id) {
         return expedienteMedicoService.obtenerRegistroPorId(id)
+                .map(this::toDto)
+                .map(this::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -89,11 +143,14 @@ public class ExpedienteMedicoController {
     @ApiResponse(
             responseCode = "200",
             description = "Medical records retrieved successfully",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ExpedienteMedico.class)))
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ExpedienteMedicoDto.class)))
     )
-    public ResponseEntity<List<ExpedienteMedico>> listarRegistrosPorMascota(@PathVariable Long mascotaId) {
-        List<ExpedienteMedico> registros = expedienteMedicoService.listarRegistrosPorMascota(mascotaId);
-        return ResponseEntity.ok(registros);
+    public ResponseEntity<CollectionModel<EntityModel<ExpedienteMedicoDto>>> listarRegistrosPorMascota(@PathVariable Long mascotaId) {
+        List<ExpedienteMedicoDto> registros = expedienteMedicoService.listarRegistrosPorMascota(mascotaId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+        return ResponseEntity.ok(toCollection(registros, mascotaId));
     }
 
     @PreAuthorize("hasAnyRole('ADMIN','VETERINARIO')")

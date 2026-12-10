@@ -5,6 +5,7 @@ import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.repository.MascotaRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,7 @@ public class MascotaServiceImpl implements MascotaService {
     }
 
     @Override
+    @Transactional
     public Mascota registrarMascota(Mascota mascota, Long propietarioId) {
         Usuario propietario = usuarioRepository.findById(propietarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Propietario no encontrado"));
@@ -31,11 +33,13 @@ public class MascotaServiceImpl implements MascotaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Mascota> obtenerMascotaPorId(Long id) {
         return mascotaRepository.findById(id);
     }
 
     @Override
+    @Transactional
     public Mascota actualizarMascota(Long id, Mascota mascotaActualizada) {
         return mascotaRepository.findById(id).map(mascota -> {
             mascota.setNombre(mascotaActualizada.getNombre());
@@ -48,11 +52,13 @@ public class MascotaServiceImpl implements MascotaService {
     }
 
     @Override
+    @Transactional
     public void eliminarMascota(Long id) {
         mascotaRepository.deleteById(id);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Mascota> listarMascotasPorPropietario(Long propietarioId) {
         return mascotaRepository.findByPropietarioId(propietarioId);
     }

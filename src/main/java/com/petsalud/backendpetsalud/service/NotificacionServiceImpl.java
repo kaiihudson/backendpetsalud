@@ -7,6 +7,7 @@ import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.service.NotificacionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -29,6 +30,7 @@ public class NotificacionServiceImpl implements NotificacionService {
     }
 
     @Override
+    @Transactional
     public Notificacion enviarNotificacion(Long usuarioId, Notificacion notificacion) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
@@ -41,21 +43,25 @@ public class NotificacionServiceImpl implements NotificacionService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Notificacion> obtenerNotificacionPorId(Long id) {
         return notificacionRepository.findById(id);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Notificacion> listarNotificacionesPorUsuario(Long usuarioId) {
         return notificacionRepository.findByUsuarioId(usuarioId);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Notificacion> listarNotificacionesNoLeidas(Long usuarioId) {
         return notificacionRepository.findByLeidaFalseAndUsuarioId(usuarioId);
     }
 
     @Override
+    @Transactional
     public void marcarComoLeida(Long id) {
         notificacionRepository.findById(id).ifPresent(notificacion -> {
             notificacion.setLeida(true);
@@ -64,6 +70,7 @@ public class NotificacionServiceImpl implements NotificacionService {
     }
 
     @Override
+    @Transactional
     public void eliminarNotificacion(Long id) {
         notificacionRepository.deleteById(id);
     }
